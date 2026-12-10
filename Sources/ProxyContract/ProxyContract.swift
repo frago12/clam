@@ -95,7 +95,7 @@ public struct ProxyLaunch: Equatable, Sendable {
         self.init(allow: allow, mode: mode, log: log, audit: audit)
     }
 
-    static let portPrefix = "port "
+    private static let portPrefix = "port "
 
     /// The first line the proxy prints.
     public static func portLine(_ port: Int) -> String {
@@ -111,7 +111,7 @@ public struct ProxyLaunch: Equatable, Sendable {
     }
 }
 
-struct AuditEntry: Codable, Equatable, Sendable {
+struct AuditEntry: Codable, Sendable {
     let time: Date
     let host: String
 }
@@ -145,7 +145,7 @@ public struct AuditFile: Sendable {
     }
 }
 
-public struct ProxyLogEntry: Codable, Equatable, Sendable {
+public struct ProxyLogEntry: Codable, Sendable {
     public let time: Date
     public let host: String
     public let port: Int

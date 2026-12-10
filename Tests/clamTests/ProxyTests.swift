@@ -18,14 +18,14 @@ struct ProxyTests {
 
     @Test func readsATunnelRequest() throws {
         let request = try ProxyRequest(head: Data("CONNECT Example.com:443 HTTP/1.1\r\nHost: example.com\r\n\r\n".utf8))
-        #expect(request.host == "example.com" && request.port == 443 && request.isTunnel)
+        #expect(request.host == "example.com" && request.port == 443 && request.forwardedHead == nil)
     }
 
     @Test func rewritesAPlainRequestToOneRequestPerConnection() throws {
         let head = "GET http://example.com:8080/a?b=1 HTTP/1.1\r\nHost: example.com\r\nProxy-Connection: Keep-Alive\r\nProxy-Authorization: x\r\n\r\n"
         let request = try ProxyRequest(head: Data(head.utf8))
-        #expect(request.host == "example.com" && request.port == 8080 && !request.isTunnel)
-        #expect(String(decoding: request.forwardedHead, as: UTF8.self)
+        #expect(request.host == "example.com" && request.port == 8080)
+        #expect(request.forwardedHead.map { String(decoding: $0, as: UTF8.self) }
             == "GET /a?b=1 HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n")
     }
 

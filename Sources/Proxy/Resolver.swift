@@ -73,15 +73,13 @@ enum AddressRules {
     }
 
     static func isForbiddenIPv6(_ address: [UInt8]) -> Bool {
-        let embeddedIPv4 = Array(address[12...])
         if address[0..<12].allSatisfy({ $0 == 0 }) {
             return true // unspecified, loopback, IPv4-compatible
         }
-        if address[0..<10].allSatisfy({ $0 == 0 }), address[10] == 0xFF, address[11] == 0xFF {
-            return isForbiddenIPv4(embeddedIPv4) // IPv4-mapped
-        }
-        if address[0..<4] == [0x00, 0x64, 0xFF, 0x9B] {
-            return isForbiddenIPv4(embeddedIPv4) // NAT64
+        let isIPv4Mapped = address[0..<10].allSatisfy { $0 == 0 } && address[10] == 0xFF && address[11] == 0xFF
+        let isNAT64 = address[0..<4] == [0x00, 0x64, 0xFF, 0x9B]
+        if isIPv4Mapped || isNAT64 {
+            return isForbiddenIPv4(Array(address[12...]))
         }
         if address[0] == 0x20, address[1] == 0x02 {
             return isForbiddenIPv4(Array(address[2..<6])) // 6to4

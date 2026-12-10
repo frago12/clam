@@ -55,13 +55,13 @@ struct ProxyConnection {
                 try AuditFile(at: launch.audit).record(request.host)
             }
             let upstream = NetworkConnection(to: .hostPort(host: address, port: NWEndpoint.Port(integerLiteral: UInt16(request.port)))) { TCP() }
-            if request.isTunnel {
+            if let forwardedHead = request.forwardedHead {
+                try await upstream.send(forwardedHead + rest)
+            } else {
                 try await client.send(Data("HTTP/1.1 200 Connection Established\r\n\r\n".utf8))
                 if !rest.isEmpty {
                     try await upstream.send(rest)
                 }
-            } else {
-                try await upstream.send(request.forwardedHead + rest)
             }
             try await relay(to: upstream)
         } catch {
@@ -124,10 +124,9 @@ struct ProxyRequest {
     let host: String
     /// Always 1 to 65535.
     let port: Int
-    let isTunnel: Bool
-    /// For plain HTTP: the head to send to the server, with a path-only target and `Connection: close`,
+    /// Nil for a tunnel. For plain HTTP: the head to send to the server, with a path-only target and `Connection: close`,
     /// so every request on a connection is checked.
-    let forwardedHead: Data
+    let forwardedHead: Data?
 }
 
 extension ProxyRequest {
@@ -141,7 +140,7 @@ extension ProxyRequest {
         let target = String(parts[1])
         if method == "CONNECT" {
             let (host, port) = try Self.hostAndPort(target)
-            self.init(host: host, port: port, isTunnel: true, forwardedHead: Data())
+            self.init(host: host, port: port, forwardedHead: nil)
             return
         }
         guard let url = URLComponents(string: target), url.scheme == "http", let authority = url.percentEncodedHost else {
@@ -160,7 +159,6 @@ extension ProxyRequest {
         self.init(
             host: authority.lowercased(),
             port: try Self.port(url.port ?? 80),
-            isTunnel: false,
             forwardedHead: Data(forwarded.utf8),
         )
     }

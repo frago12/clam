@@ -60,12 +60,11 @@ public struct SeatbeltRules: Sendable {
 
     /// The proxy may use the network and write its two log files, and nothing else.
     public static func forProxy(executable: URL, writing logs: [URL]) throws -> SeatbeltRules {
-        let program = URL(filePath: realPath(executable))
         let logRules = try logs.map { "(allow file-read* file-write* (literal \(try string($0))))" }
         let text = """
             (version 1)
             (deny default (with message "clam-proxy"))
-            (allow process-exec (literal \(try string(program))))
+            (allow process-exec (literal \(try string(executable))))
             (allow file-read-metadata)
             (allow file-read*
               (literal "/")
@@ -77,7 +76,7 @@ public struct SeatbeltRules: Sendable {
               (literal "/dev/urandom")
               (literal "/dev/random")
               (literal "/dev/null")
-              (subpath \(try string(program.deletingLastPathComponent()))))
+              (subpath \(try string(URL(filePath: realPath(executable)).deletingLastPathComponent()))))
             (allow file-write-data (literal "/dev/null"))
             (allow sysctl-read)
             (allow mach-lookup
@@ -100,7 +99,7 @@ public struct SeatbeltRules: Sendable {
     /// Nothing planted in `.git` may run later on your Mac: hooks, config, commondir, in submodules and worktrees too,
     /// and `.git` itself can't be renamed, replaced or linked around these rules.
     static func gitDenies(below folder: URL) throws -> [String] {
-        let prefix = "^" + regexEscaped(try checked(realPath(folder))) + "/(.*/)?\\.git"
+        let prefix = "^" + NSRegularExpression.escapedPattern(for: try checked(realPath(folder))) + "/(.*/)?\\.git"
         return [
             "(deny file-write* (regex #\"\(prefix)/(modules/.+/|worktrees/[^/]+/)?(hooks|config|commondir|config\\.worktree)(/.*)?$\"))",
             "(deny file-write* (regex #\"\(prefix)$\"))",
@@ -133,11 +132,6 @@ public struct SeatbeltRules: Sendable {
         }
         return text
     }
-
-    static func regexEscaped(_ text: String) -> String {
-        let special = Set(".*+?^${}()|[]\\")
-        return text.map { special.contains($0) ? "\\\($0)" : String($0) }.joined()
-    }
 }
 
 /// Where a program's output goes.
@@ -166,15 +160,17 @@ public enum Sandbox {
         process.executableURL = sandboxExec
         process.arguments = ["-p", rules.text] + command
         process.environment = environment
-        let foreground = if case .terminal = output { true } else { false }
+        let foreground: Bool
         switch output {
         case .terminal:
-            break
+            foreground = true
         case .pipe(let pipe):
             process.standardOutput = pipe
+            foreground = false
         case .discarded:
             process.standardOutput = FileHandle.nullDevice
             process.standardError = FileHandle.nullDevice
+            foreground = false
         }
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in

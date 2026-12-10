@@ -8,7 +8,7 @@ import Tools
 struct SeatbeltTests {
     @Test func escapesPathsInRegexes() throws {
         let rules = try SeatbeltRules.gitDenies(below: URL(filePath: "/work/a+b (1)"))
-        #expect(rules[0].contains(#"^/work/a\+b \(1\)/(.*/)?\.git/"#))
+        #expect(rules[0].contains(#"^\/work\/a\+b \(1\)/(.*/)?\.git/"#))
     }
 
     @Test func refusesQuotesInPaths() {
