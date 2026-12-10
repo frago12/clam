@@ -126,26 +126,36 @@ public struct Updater: Sendable {
         return data
     }
 
+    /// tar refuses paths with `..` or a leading `/`. Links are refused after unpacking, and the folder is removed.
     static func unpack(_ archive: URL, into folder: URL) throws {
-        try refuseUnsafeEntries(try tar(["-tvzf", archive.path(percentEncoded: false)]))
         if FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)) {
             try FileManager.default.removeItem(at: folder)
         }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let output = try tar(["-xzf", archive.path(percentEncoded: false), "-C", folder.path(percentEncoded: false)])
-        guard output.isEmpty else {
-            throw UpdateError.tarFailed(output)
+        do {
+            let output = try tar(["-xzf", archive.path(percentEncoded: false), "-C", folder.path(percentEncoded: false)])
+            guard output.isEmpty else {
+                throw UpdateError.tarFailed(output)
+            }
+            try refuseLinks(in: folder)
+        } catch {
+            try FileManager.default.removeItem(at: folder)
+            throw error
         }
     }
 
-    /// `tar -tv` lines: a link starts with `l` or `h`; every path must stay inside the version folder.
-    static func refuseUnsafeEntries(_ listing: String) throws {
-        for line in listing.split(separator: "\n") {
-            let path = line.split(separator: " ", omittingEmptySubsequences: true).last.map(String.init)
-            guard let path, let mode = line.first, mode == "-" || mode == "d", !line.contains(" -> "), !line.contains(" link to "),
-                  !path.hasPrefix("/"), !path.split(separator: "/").contains("..")
-            else {
-                throw UpdateError.unsafeEntry(String(line))
+    /// Only plain files and folders: a symbolic or hard link could reach outside the version folder.
+    static func refuseLinks(in folder: URL) throws {
+        let keys: [URLResourceKey] = [.isSymbolicLinkKey, .isRegularFileKey]
+        guard let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: keys) else {
+            throw UpdateError.unsafeEntry(folder.path(percentEncoded: false))
+        }
+        for case let file as URL in files {
+            let values = try file.resourceValues(forKeys: Set(keys))
+            let attributes = try FileManager.default.attributesOfItem(atPath: file.path(percentEncoded: false))
+            let isHardLink = values.isRegularFile == true && (attributes[.referenceCount] as? Int).map { $0 > 1 } == true
+            if values.isSymbolicLink == true || isHardLink {
+                throw UpdateError.unsafeEntry(file.lastPathComponent)
             }
         }
     }

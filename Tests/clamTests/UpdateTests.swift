@@ -64,13 +64,25 @@ struct UpdateTests {
         await #expect(throws: UpdateError.self) { try await updater().stage() }
     }
 
-    @Test(arguments: [
-        "lrwxr-xr-x  0 me staff 0 Dec  9 00:00 ./evil -> /etc",
-        "-rw-r--r--  0 me staff 0 Dec  9 00:00 ../escape",
-        "-rw-r--r--  0 me staff 0 Dec  9 00:00 /etc/passwd",
-        "hrw-r--r--  0 me staff 0 Dec  9 00:00 ./a link to ./b",
-    ])
-    func refusesLinksAndEscapingPaths(line: String) {
-        #expect(throws: UpdateError.self) { try Updater.refuseUnsafeEntries(line) }
+    @Test(arguments: ["symbolic link", "hard link", "dot dot"])
+    func refusesLinksAndEscapingPaths(kind: String) throws {
+        let staging = root.appending(path: "build")
+        try FileManager.default.createDirectory(at: staging.appending(path: "sub"), withIntermediateDirectories: true)
+        let program = staging.appending(path: "clam")
+        try "clam".write(to: program, atomically: true, encoding: .utf8)
+        var entries = ["."]
+        switch kind {
+        case "symbolic link":
+            try FileManager.default.createSymbolicLink(at: staging.appending(path: "evil"), withDestinationURL: URL(filePath: "/etc"))
+        case "hard link":
+            try FileManager.default.linkItem(at: program, to: staging.appending(path: "hard"))
+        default:
+            entries = ["sub/../clam"]
+        }
+        let archive = root.appending(path: "bad.tar.gz")
+        #expect(try Updater.tar(["-czf", archive.path(), "-C", staging.path()] + entries).isEmpty)
+        let folder = root.appending(path: "unpacked")
+        #expect(throws: UpdateError.self) { try Updater.unpack(archive, into: folder) }
+        #expect(!FileManager.default.fileExists(atPath: folder.path()))
     }
 }
