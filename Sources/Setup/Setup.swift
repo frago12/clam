@@ -6,7 +6,7 @@ import Tools
 
 /// What setup would create. `make` writes nothing; `apply` writes it all.
 public struct SetupPlan: Sendable {
-    public let folder: URL
+    let folder: URL
     public let tools: [(name: String, location: ToolLocation)]
     public let config: ClamConfig
 
@@ -19,16 +19,9 @@ public struct SetupPlan: Sendable {
         finder: ToolFinder,
         userHome: URL,
     ) throws -> SetupPlan {
-        let tools = try toolNames.map { (name: $0, location: try finder.find($0)) }
-        let found = Dictionary(
-            tools.compactMap { tool -> (String, String)? in
-                guard case .found(let program) = tool.location else {
-                    return nil
-                }
-                return (tool.name, HomePath.abbreviate(program, home: userHome))
-            },
-            uniquingKeysWith: { first, _ in first },
-        )
+        var seen = Set<String>()
+        let tools = try toolNames.filter { seen.insert($0).inserted }.map { (name: $0, location: try finder.find($0)) }
+        let found = Self.programs(tools).mapValues { HomePath.abbreviate($0, home: userHome) }
         let fromHomebrew = found.values.contains { $0.hasPrefix("/opt/homebrew/") }
         let profiles = profileNames + (fromHomebrew && !profileNames.contains("homebrew") ? ["homebrew"] : [])
         let mainRepository = try GitWorktree.mainRepository(of: folder)
@@ -45,7 +38,7 @@ public struct SetupPlan: Sendable {
 
     /// Creates the clam, or rewrites the settings of the one it replaces, then links the tools
     /// and prepares the private home.
-    public func apply(in store: ClamStore, replacing existing: Clam?, userHome: URL) throws -> Clam {
+    public func apply(in store: ClamStore, replacing existing: Clam?) throws -> Clam {
         let clam: Clam
         if let existing {
             try config.write(to: existing.configFile)
@@ -53,10 +46,20 @@ public struct SetupPlan: Sendable {
         } else {
             clam = try store.create(for: folder, config: config)
         }
-        try ToolLinks.sync(config.toolPaths(home: userHome), in: clam.bin)
+        try ToolLinks.sync(Self.programs(tools), in: clam.bin)
         try GitIdentity.copy(into: clam.home)
         try Self.shellStartup.write(to: clam.home.appending(path: ".zshrc"), atomically: true, encoding: .utf8)
         return clam
+    }
+
+    static func programs(_ tools: [(name: String, location: ToolLocation)]) -> [String: URL] {
+        var programs: [String: URL] = [:]
+        for tool in tools {
+            if case .found(let program) = tool.location {
+                programs[tool.name] = program
+            }
+        }
+        return programs
     }
 
     static let shellStartup = """

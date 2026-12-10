@@ -25,10 +25,8 @@ struct SetupTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path()).isEmpty)
     }
 
-    @Test func addsTheHomebrewProfileForHomebrewTools() throws {
-        guard FileManager.default.isExecutableFile(atPath: "/opt/homebrew/bin/rg") else {
-            return
-        }
+    @Test(.enabled(if: FileManager.default.isExecutableFile(atPath: "/opt/homebrew/bin/rg")))
+    func addsTheHomebrewProfileForHomebrewTools() throws {
         let plan = try SetupPlan.make(
             folder: URL(filePath: "/tmp"), toolNames: ["rg"], profileNames: [], keeping: nil,
             finder: ToolFinder(searchPath: [URL(filePath: "/opt/homebrew/bin")]), userHome: URL(filePath: "/Users/nobody"),

@@ -29,7 +29,7 @@ extension Commands {
         while true {
             switch terminal.ask("[c] create and enter    [q] quit, nothing is written  ")?.lowercased() {
             case "c":
-                let clam = try plan.apply(in: store, replacing: existing, userHome: userHome)
+                let clam = try plan.apply(in: store, replacing: existing)
                 terminal.say("Created the clam \(clam.name).")
                 return clam
             case "q", nil:
