@@ -1,4 +1,4 @@
 {
-  "description": "Claude Code: the API, sign-in, claude.ai connectors and the native installer",
-  "domains": ["api.anthropic.com", "claude.ai", "statsig.anthropic.com", "downloads.claude.ai", "platform.claude.com", "mcp-proxy.anthropic.com"],
+  "description": "Claude Code: the API, sign-in, claude.ai connectors, telemetry, plugins and the native installer",
+  "domains": ["api.anthropic.com", "claude.ai", "statsig.anthropic.com", "downloads.claude.ai", "platform.claude.com", "mcp-proxy.anthropic.com", "http-intake.logs.us5.datadoghq.com", "raw.githubusercontent.com"],
 }
