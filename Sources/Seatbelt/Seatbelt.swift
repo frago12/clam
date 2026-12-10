@@ -138,6 +138,8 @@ public struct SeatbeltRules: Sendable {
 public enum SandboxOutput: Sendable {
     case terminal
     case pipe(Pipe)
+    /// Standard output and standard error into one pipe.
+    case captured(Pipe)
     case discarded
 }
 
@@ -166,6 +168,10 @@ public enum Sandbox {
             foreground = true
         case .pipe(let pipe):
             process.standardOutput = pipe
+            foreground = false
+        case .captured(let pipe):
+            process.standardOutput = pipe
+            process.standardError = pipe
             foreground = false
         case .discarded:
             process.standardOutput = FileHandle.nullDevice
