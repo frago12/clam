@@ -103,7 +103,7 @@ struct Commands {
     func editSettings() throws -> Int32 {
         let clam = try currentClam()
         try terminal.openEditor(clam.configFile)
-        let policy = try policy(for: clam)
+        let policy = try policy(for: clam, config: ClamConfig.read(from: clam.configFile))
         return terminal.done("Saved. \(policy.domains.count) hosts allowed, \(policy.ports.count) local ports.")
     }
 
@@ -190,10 +190,6 @@ struct Commands {
             throw UsageError.noClam(folder)
         }
         return clam
-    }
-
-    func policy(for clam: Clam) throws -> ClamPolicy {
-        try policy(for: clam, config: ClamConfig.read(from: clam.configFile))
     }
 
     /// Works out the tools' read paths each time, so the rules stay right after upgrades.

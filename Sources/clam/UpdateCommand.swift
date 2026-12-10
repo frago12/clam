@@ -43,7 +43,7 @@ extension Commands {
             guard try runCheck(with: staged.folder.appending(path: "clam")) else {
                 throw UpdateCommandError.checkFailed(staged.version)
             }
-            try staged.activate()
+            try updater.activate(staged)
             return terminal.done("Now on \(staged.version). Clams that are running keep \(installed) until they exit.")
         }
     }

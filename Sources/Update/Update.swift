@@ -92,7 +92,7 @@ public struct Updater: Sendable {
         let unpacked = Result { try Self.unpack(archive, into: folder) }
         try FileManager.default.removeItem(at: archive)
         try unpacked.get()
-        return StagedRelease(version: version, folder: folder, current: current, previous: previous)
+        return StagedRelease(version: version, folder: folder)
     }
 
     /// Switches back to the version before the current one.
@@ -100,11 +100,19 @@ public struct Updater: Sendable {
         guard FileManager.default.fileExists(atPath: previous.path(percentEncoded: false)) else {
             throw UpdateError.noPrevious
         }
-        let currentTarget = try FileManager.default.destinationOfSymbolicLink(atPath: current.path(percentEncoded: false))
-        let previousTarget = try FileManager.default.destinationOfSymbolicLink(atPath: previous.path(percentEncoded: false))
-        try Links.point(current, at: previousTarget)
-        try Links.point(previous, at: currentTarget)
+        try switchCurrent(to: FileManager.default.destinationOfSymbolicLink(atPath: previous.path(percentEncoded: false)))
         return try installed()
+    }
+
+    /// Puts a staged release in use.
+    public func activate(_ staged: StagedRelease) throws {
+        try switchCurrent(to: "versions/\(staged.version)")
+    }
+
+    /// Points `previous` at the version in use and `current` at `target`.
+    private func switchCurrent(to target: String) throws {
+        try Links.point(previous, at: FileManager.default.destinationOfSymbolicLink(atPath: current.path(percentEncoded: false)))
+        try Links.point(current, at: target)
     }
 
     func verifiedDownload(_ name: String) async throws -> Data {
@@ -166,14 +174,6 @@ public struct Updater: Sendable {
 public struct StagedRelease: Sendable {
     public let version: Version
     public let folder: URL
-    let current: URL
-    let previous: URL
-
-    /// Points `previous` at the version in use and `current` at this one.
-    public func activate() throws {
-        try Links.point(previous, at: FileManager.default.destinationOfSymbolicLink(atPath: current.path(percentEncoded: false)))
-        try Links.point(current, at: "versions/\(version)")
-    }
 }
 
 enum Links {

@@ -50,7 +50,7 @@ struct UpdateTests {
         #expect(try await updater.newest().description == "0.5.0")
         let staged = try await updater.stage()
         #expect(try updater.installed().description == "0.4.0")
-        try staged.activate()
+        try updater.activate(staged)
         #expect(try updater.installed().description == "0.5.0")
         #expect(try String(contentsOf: versions.appending(path: "0.5.0/clam"), encoding: .utf8) == "clam 0.5.0")
         #expect(try updater.rollback().description == "0.4.0")
