@@ -53,7 +53,7 @@ struct PolicyTests {
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: realHome)
         defer { removeScratch(scratch) }
         #expect(throws: PolicyError.self) {
-            try ClamPolicy.refuseUnsafe(link, userHome: realHome, clamRoot: realHome.appending(path: ".clam"))
+            try ClamPolicy.refuseUnsafe(link, home: HomePath.normalized(realHome), root: HomePath.normalized(realHome.appending(path: ".clam")))
         }
     }
 

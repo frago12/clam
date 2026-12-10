@@ -37,19 +37,14 @@ public enum GitWorktree {
 public enum GitIdentity {
     /// Writes your `user.name` and `user.email` to `.gitconfig` in the clam's home.
     public static func copy(into home: URL) throws {
-        var lines = ["[user]"]
-        for key in ["name", "email"] {
-            if let value = try globalValue("user.\(key)") {
-                lines.append("\t\(key) = \(value)")
-            }
-        }
-        guard lines.count > 1 else {
+        let entries = try ["name", "email"].compactMap { key in try globalValue("user.\(key)").map { "\t\(key) = \($0)" } }
+        guard !entries.isEmpty else {
             return
         }
-        try (lines.joined(separator: "\n") + "\n").write(to: home.appending(path: ".gitconfig"), atomically: true, encoding: .utf8)
+        try ((["[user]"] + entries).joined(separator: "\n") + "\n").write(to: home.appending(path: ".gitconfig"), atomically: true, encoding: .utf8)
     }
 
-    static func globalValue(_ key: String) throws -> String? {
+    private static func globalValue(_ key: String) throws -> String? {
         let git = Process()
         git.executableURL = URL(filePath: "/usr/bin/git")
         git.arguments = ["config", "--global", "--get", key]

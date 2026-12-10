@@ -43,13 +43,14 @@ public struct ClamPolicy: Equatable, Sendable {
     ) throws -> ClamPolicy {
         let expand = { (path: String) in HomePath.expand(path, home: userHome) }
         let project = expand(config.folder)
-        let mainRepository = config.mainRepository.map(expand)
-        let mainRepositories = [mainRepository].compactMap(\.self)
+        let mainRepositories = [config.mainRepository].compactMap(\.self).map(expand)
         let extraWritable = (config.folders.write + profiles.flatMap(\.write)).map(expand)
         let writable = [project] + mainRepositories.map { $0.appending(path: ".git") } + extraWritable
         let readable = (config.folders.read + profiles.flatMap(\.read)).map(expand) + toolPaths
-        for folder in writable + readable {
-            try refuseUnsafe(folder, userHome: userHome, clamRoot: clamRoot)
+        let realHome = HomePath.normalized(userHome.resolvingSymlinksInPath())
+        let realRoot = HomePath.normalized(clamRoot.resolvingSymlinksInPath())
+        for folder in unique(writable + readable) {
+            try refuseUnsafe(folder, home: realHome, root: realRoot)
         }
         let ports = Set(config.network.ports + profiles.flatMap(\.ports)).sorted()
         if let bad = ports.first(where: { !(1...65_535).contains($0) }) {
@@ -75,10 +76,9 @@ public struct ClamPolicy: Equatable, Sendable {
 
     /// A folder that is your home, above it or inside `~/.clam` would let the clam reach its own settings.
     /// Links are followed first, because the sandbox allows the folder a link points to.
-    static func refuseUnsafe(_ folder: URL, userHome: URL, clamRoot: URL) throws {
+    /// `home` and `root` are given with their links already followed.
+    static func refuseUnsafe(_ folder: URL, home: String, root: String) throws {
         let path = HomePath.normalized(folder.resolvingSymlinksInPath())
-        let home = HomePath.normalized(userHome.resolvingSymlinksInPath())
-        let root = HomePath.normalized(clamRoot.resolvingSymlinksInPath())
         if HomePath.contains(path, home) {
             throw PolicyError.unsafeFolder(path, reason: "it is your home folder or above it")
         }
@@ -87,7 +87,7 @@ public struct ClamPolicy: Equatable, Sendable {
         }
     }
 
-    static func unique(_ urls: [URL]) -> [URL] {
+    private static func unique(_ urls: [URL]) -> [URL] {
         var seen = Set<String>()
         return urls.filter { seen.insert(HomePath.normalized($0)).inserted }
     }

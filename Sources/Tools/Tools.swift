@@ -51,14 +51,9 @@ public enum ToolError: Error, CustomStringConvertible {
 public enum ToolFiles {
     /// The tool, its install folder and the libraries it loads from outside the system folders.
     public static func readPaths(for tool: URL) throws -> [URL] {
-        let program = tool.resolvingSymlinksInPath()
-        var paths = [tool, program, installFolder(of: program, linkedFrom: tool)]
-        for library in try libraries(of: program) {
-            paths.append(library)
-            paths.append(installFolder(of: library.resolvingSymlinksInPath(), linkedFrom: library))
+        try ([tool] + libraries(of: tool.resolvingSymlinksInPath())).flatMap { file in
+            [file, installFolder(of: file.resolvingSymlinksInPath(), linkedFrom: file)]
         }
-        var seen = Set<URL>()
-        return paths.filter { seen.insert($0).inserted }
     }
 
     /// A link to `Cellar/node/26.1/bin/node` is installed in `Cellar/node/26.1`.
