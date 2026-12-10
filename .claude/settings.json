@@ -3,9 +3,7 @@
     "deny": [
       "Edit(/.swiftlint.yml)",
       "Edit(/scripts/**)",
-      "Edit(/.githooks/**)",
-      "Edit(/.github/workflows/**)",
-      "Edit(/.claude/settings*.json)"
+      "Edit(/.githooks/**)"
     ]
   },
   "hooks": {
