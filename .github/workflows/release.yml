@@ -1,0 +1,38 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Tag matches clamVersion
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          grep -q "let clamVersion = \"$version\"" Sources/clam/Commands.swift
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - run: brew install swiftlint
+      - run: scripts/check
+      - name: Package
+        run: |
+          swift build -c release
+          bin="$(swift build -c release --show-bin-path)"
+          mkdir dist
+          tar -czf "dist/clam-$VERSION.tar.gz" -C "$bin" clam clam_clam.bundle
+          printf '%s\n' "$VERSION" > dist/latest
+      - name: Sign
+        env:
+          CLAM_SIGNING_KEY: ${{ secrets.CLAM_SIGNING_KEY }}
+        run: swift .github/sign.swift dist/latest "dist/clam-$VERSION.tar.gz"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "clam $VERSION" --generate-notes
