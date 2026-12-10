@@ -11,7 +11,7 @@ enum UpdateCommandError: Error, CustomStringConvertible {
 
     var description: String {
         switch self {
-        case .noReleaseServer: "this build of clam has no release server or signing key yet"
+        case .noReleaseServer: "this build of clam has no valid release server or signing key"
         case .checkFailed(let version): "clam \(version) failed `clam check`, so you stay on the version you have"
         }
     }

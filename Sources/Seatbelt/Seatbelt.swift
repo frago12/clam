@@ -21,13 +21,16 @@ public struct SeatbeltRules: Sendable {
         for folder in policy.writable {
             rules.append("(allow file-read* file-write* (subpath \(try string(folder))))")
         }
-        // A tool reached through a link, like `~/.local/bin/claude`, also needs the link itself.
+        // A readable path that is a link, like `~/.local/bin/claude`, also needs the link itself.
+        var readRules: Set<String> = []
         for folder in policy.readable {
-            rules.append("(allow file-read* (subpath \(try string(folder))))")
+            let real = realPath(folder)
             let link = realPath(folder.deletingLastPathComponent()) + "/" + folder.lastPathComponent
-            if link != realPath(folder) {
-                rules.append("(allow file-read* (literal \(try string(link))))")
+            var folderRules = ["(allow file-read* (subpath \(try string(real))))"]
+            if link != real {
+                folderRules.append("(allow file-read* (literal \(try string(link))))")
             }
+            rules += folderRules.filter { readRules.insert($0).inserted }
         }
         rules.append(";; services")
         for service in policy.services {

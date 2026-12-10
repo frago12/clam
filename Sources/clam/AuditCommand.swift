@@ -7,10 +7,10 @@ extension Commands {
     func audit(_ arguments: [String]) throws -> Int32 {
         let clam = try currentClam()
         let auditFile = AuditFile(at: clam.auditFile)
-        let waiting = { try self.waitingHosts(auditFile, allowed: self.policy(for: clam).domains) }
+        var config = try ClamConfig.read(from: clam.configFile)
+        let waiting = try waitingHosts(auditFile, allowed: policy(for: clam, config: config).domains)
         switch arguments.first {
         case "ls":
-            let waiting = try waiting()
             terminal.say("\(waiting.count) hosts recorded and not allowed yet")
             let width = waiting.reduce(0) { max($0, $1.host.count) }
             for (host, requests) in waiting {
@@ -18,8 +18,7 @@ extension Commands {
             }
             return 0
         case "save":
-            let hosts = try waiting().map(\.host)
-            var config = try ClamConfig.read(from: clam.configFile)
+            let hosts = waiting.map(\.host)
             if let name = arguments.dropFirst().first {
                 try catalog.save(Profile(description: "Hosts recorded by clam audit", domains: hosts), as: name)
                 config.profiles.append(name)

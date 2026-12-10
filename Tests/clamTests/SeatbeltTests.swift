@@ -2,6 +2,7 @@ import Config
 import Foundation
 import Policy
 import Testing
+import Tools
 @testable import Seatbelt
 
 struct SeatbeltTests {
@@ -21,19 +22,17 @@ struct SeatbeltTests {
         let clamRoot = base.appending(path: "clam")
         let home = clamRoot.appending(path: "state/p/home")
         let bin = clamRoot.appending(path: "state/p/bin")
-        for folder in [project.appending(path: ".git/hooks"), home, bin] {
+        let installed = base.appending(path: "versions/1.0")
+        let program = installed.appending(path: "tool")
+        let link = base.appending(path: "local-bin/tool")
+        for folder in [project.appending(path: ".git/hooks"), home, bin, installed, link.deletingLastPathComponent()] {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         }
         try Data("{}".utf8).write(to: clamRoot.appending(path: "state/p/clam.json"))
-        let installed = base.appending(path: "versions/1.0")
-        let link = base.appending(path: "local-bin/tool")
-        for folder in [installed, link.deletingLastPathComponent()] {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        }
-        try Data("#!/bin/sh\nexit 0\n".utf8).write(to: installed.appending(path: "tool"))
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: installed.appending(path: "tool").path())
-        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: installed.appending(path: "tool"))
-        try FileManager.default.createSymbolicLink(at: bin.appending(path: "tool"), withDestinationURL: link)
+        try Data("#!/bin/sh\nexit 0\n".utf8).write(to: program)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path())
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: program)
+        try ToolLinks.sync(["tool": link], in: bin)
         let policy = try ClamPolicy.resolve(
             config: ClamConfig(
                 folder: project.path(), profiles: [], folders: .init(write: [], read: []), tools: [:],
