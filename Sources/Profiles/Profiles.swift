@@ -1,7 +1,7 @@
 import Config
 import Foundation
 
-public struct Profile: Codable, Equatable, Sendable {
+public struct Profile: Codable, Sendable {
     public let description: String
     public let read: [String]
     public let write: [String]
@@ -79,7 +79,7 @@ public struct ProfileCatalog: Sendable {
             guard let file else {
                 throw ProfileError.unknown(name)
             }
-            return try JSONC.decode(Profile.self, from: Data(contentsOf: file))
+            return try JSONC.read(Profile.self, from: file)
         }
     }
 
@@ -88,7 +88,7 @@ public struct ProfileCatalog: Sendable {
             throw ProfileError.badName(name)
         }
         try FileManager.default.createDirectory(at: user, withIntermediateDirectories: true)
-        try JSONC.encode(profile).write(to: user.appending(path: "\(name).json"), options: .atomic)
+        try JSONC.write(profile, to: user.appending(path: "\(name).json"))
     }
 
     private func profiles(in folder: URL) throws -> [String: Profile] {
@@ -98,10 +98,7 @@ public struct ProfileCatalog: Sendable {
         let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
         var found: [String: Profile] = [:]
         for file in files where file.pathExtension == "json" {
-            found[file.deletingPathExtension().lastPathComponent] = try JSONC.decode(
-                Profile.self,
-                from: Data(contentsOf: file),
-            )
+            found[file.deletingPathExtension().lastPathComponent] = try JSONC.read(Profile.self, from: file)
         }
         return found
     }

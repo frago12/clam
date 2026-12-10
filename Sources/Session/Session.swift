@@ -36,6 +36,7 @@ public struct ClamSession: Sendable {
     /// Returns the command's exit status. The proxy stops when this returns or throws,
     /// and the command stops if the proxy dies first.
     public func run(_ command: [String], network: ProxyMode, output: SandboxOutput = .terminal) async throws -> Int32 {
+        try FileManager.default.createDirectory(at: temporaryFolder, withIntermediateDirectories: true)
         let launch = ProxyLaunch(
             allow: try policy.domains.map(HostPattern.init),
             mode: network,
@@ -71,11 +72,13 @@ public struct ClamSession: Sendable {
         case proxy(Int32)
     }
 
+    var temporaryFolder: URL { policy.home.appending(path: "tmp") }
+
     /// Built from nothing: the clam's home and PATH, the proxy, a few terminal settings and the secrets in `env`.
     func environment(network: ProxyMode, proxyPort: Int) -> [String: String] {
         let outside = ProcessInfo.processInfo.environment
         let home = policy.home.path(percentEncoded: false)
-        let tmp = policy.home.appending(path: "tmp").path(percentEncoded: false)
+        let tmp = temporaryFolder.path(percentEncoded: false)
         let name = policy.project.lastPathComponent
         var environment = [
             "HOME": home,

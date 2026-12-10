@@ -20,7 +20,7 @@ struct StoreTests {
         #expect(clam.name.hasPrefix("a-"))
         #expect(try store.clam(for: URL(filePath: "/Users/me/code/a/src/deep"))?.name == clam.name)
         #expect(try store.clam(for: URL(filePath: "/Users/me/code/b")) == nil)
-        #expect(FileManager.default.fileExists(atPath: clam.home.appending(path: "tmp").path()))
+        #expect(FileManager.default.fileExists(atPath: clam.home.path()))
         let permissions = try FileManager.default.attributesOfItem(atPath: clam.envFile.path())[.posixPermissions] as? Int
         #expect(permissions == 0o600)
     }

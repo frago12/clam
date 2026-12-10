@@ -50,10 +50,10 @@ public struct ClamConfig: Codable, Equatable, Sendable {
     }
 
     public static func read(from file: URL) throws -> ClamConfig {
-        try JSONC.decode(ClamConfig.self, from: Data(contentsOf: file))
+        try JSONC.read(ClamConfig.self, from: file)
     }
 
     public func write(to file: URL) throws {
-        try JSONC.encode(self).write(to: file, options: .atomic)
+        try JSONC.write(self, to: file)
     }
 }

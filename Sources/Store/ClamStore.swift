@@ -47,19 +47,17 @@ public struct ClamStore: Sendable {
     }
 
     public func create(for folder: URL, config: ClamConfig) throws -> Clam {
-        if try all().contains(where: { HomePath.normalized($0.folder) == HomePath.normalized(folder) }) {
+        let path = HomePath.normalized(folder)
+        if try all().contains(where: { HomePath.normalized($0.folder) == path }) {
             throw StoreError.alreadyExists(folder)
         }
         let clam = Clam(folder: folder, state: state.appending(path: Self.name(for: folder)))
         let files = FileManager.default
-        try files.createDirectory(at: clam.home.appending(path: "tmp"), withIntermediateDirectories: true)
+        try files.createDirectory(at: clam.home, withIntermediateDirectories: true)
         try config.write(to: clam.configFile)
-        guard files.createFile(
-            atPath: clam.envFile.path(percentEncoded: false),
-            contents: Data(),
-            attributes: [.posixPermissions: 0o600],
-        ) else {
-            throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: clam.envFile.path(percentEncoded: false)])
+        let envPath = clam.envFile.path(percentEncoded: false)
+        guard files.createFile(atPath: envPath, contents: Data(), attributes: [.posixPermissions: 0o600]) else {
+            throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: envPath])
         }
         return clam
     }
@@ -75,8 +73,8 @@ public struct ClamStore: Sendable {
             guard FileManager.default.fileExists(atPath: configFile.path(percentEncoded: false)) else {
                 continue
             }
-            let config = try ClamConfig.read(from: configFile)
-            clams.append(Clam(folder: HomePath.expand(config.folder, home: userHome), state: folder))
+            let saved = try JSONC.read(SavedFolder.self, from: configFile)
+            clams.append(Clam(folder: HomePath.expand(saved.folder, home: userHome), state: folder))
         }
         return clams.sorted { $0.name < $1.name }
     }
@@ -91,4 +89,9 @@ public struct ClamStore: Sendable {
         let base = folder.lastPathComponent.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
         return "\(base.isEmpty ? "clam" : base)-\(suffix)"
     }
+}
+
+/// Store reads only `folder`, so one clam's broken settings don't hide the others.
+private struct SavedFolder: Decodable {
+    let folder: String
 }
