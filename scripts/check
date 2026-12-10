@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+
+if git grep --untracked -n "swiftlint:disable" -- '*.swift'; then
+  echo "error: fix the violation instead of disabling the rule" >&2
+  exit 1
+fi
+
+swiftlint lint --quiet
+swift build
+if [ -d Tests ]; then
+  swift test
+fi

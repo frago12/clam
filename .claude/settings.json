@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(/.swiftlint.yml)",
+      "Edit(/scripts/**)",
+      "Edit(/.githooks/**)",
+      "Edit(/.github/workflows/**)",
+      "Edit(/.claude/settings*.json)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/lint-edited-file"
+          }
+        ]
+      }
+    ]
+  }
+}

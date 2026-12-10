@@ -1,0 +1,110 @@
+strict: true
+
+included:
+  - Package.swift
+  - Sources
+  - Tests
+
+only_rules:
+  - custom_rules
+  - force_unwrapping
+  - force_try
+  - force_cast
+  - implicitly_unwrapped_optional
+  - unhandled_throwing_task
+  - todo
+  - file_length
+  - type_body_length
+  - function_body_length
+  - cyclomatic_complexity
+
+custom_rules:
+  no_optional_try:
+    regex: '\btry\?'
+    excluded_match_kinds: &prose [comment, comment.mark, comment.url, doccomment, doccomment.field, string]
+    message: "Propagate the error with `throws`, or catch the specific error and handle it."
+
+  no_swallowed_catch:
+    regex: '\bcatch\s*\{\s*(print\([^\n]*\)\s*)?\}'
+    message: "Handle the error or let it propagate. A swallowed error makes clam fail open."
+
+  no_fallback_default:
+    regex: '\?\?\s*(""|0\b|\[\s*:?\s*\])'
+    message: "Handle nil explicitly. A fallback value hides missing data."
+
+  no_concurrency_escape:
+    regex: '@unchecked\s+Sendable|nonisolated\(unsafe\)|@preconcurrency'
+    excluded_match_kinds: *prose
+    message: "Use an actor, `Mutex`, or a real `Sendable` value type."
+
+  no_blocking_wait:
+    regex: '\bDispatchSemaphore\b|\bThread\.sleep\b'
+    excluded_match_kinds: *prose
+    message: "Make the caller `async` and `await` the work."
+
+  no_main_queue_hop:
+    regex: '\bDispatchQueue\.main\.async|\bMainActor\.run\b'
+    excluded_match_kinds: *prose
+    message: "Isolate the code with `@MainActor`."
+
+  no_callback_timing:
+    regex: '\.asyncAfter\(|\bTimer\.scheduledTimer\b'
+    excluded_match_kinds: *prose
+    message: "Use `Task.sleep` or an `AsyncSequence`."
+
+  no_combine:
+    regex: '^\s*import\s+Combine\b'
+    message: "Use async/await and `AsyncSequence`."
+
+  no_completion_handler:
+    regex: '\bcompletion(Handler)?\s*:'
+    excluded_match_kinds: *prose
+    message: "Make the function `async` and return the value, or call the `async` variant."
+
+  no_detached_task:
+    regex: '\bTask\.detached\b'
+    excluded_match_kinds: *prose
+    message: "Use structured concurrency: `async let` or a task group."
+
+  no_untyped_values:
+    regex: '\bAny\b|\bJSONSerialization\b'
+    excluded_match_kinds: *prose
+    message: "Model the data with a `Codable` struct or a generic."
+
+  no_singleton:
+    regex: '\bstatic\s+(let|var)\s+shared\b'
+    excluded_match_kinds: *prose
+    message: "Pass the dependency through `init`."
+
+  no_legacy_formatting:
+    regex: '\b(Date|Number)Formatter\(\)|\bString\(format:'
+    excluded_match_kinds: *prose
+    message: "Use `.formatted()` with a `FormatStyle`."
+
+  no_crash:
+    regex: '\b(fatalError|preconditionFailure)\('
+    excluded_match_kinds: *prose
+    message: "Throw an error. The entry point reports it and exits."
+
+  no_exit_outside_entry_point:
+    regex: '\b_?exit\('
+    excluded: '.*/Sources/([^/]+)/\1\.swift'
+    excluded_match_kinds: *prose
+    message: "Throw an error. Only the entry point, Sources/<target>/<target>.swift, calls `exit`."
+
+  no_discarded_result:
+    regex: '^\s*_\s*='
+    message: "Use the result. A dropped return value hides a failed call."
+
+  no_shell_command_string:
+    regex: '"-l?c"'
+    message: "Run the program directly: `Process` with `executableURL` and an `arguments` array."
+
+  no_xctest:
+    regex: '^\s*import\s+XCTest\b'
+    message: "Use Swift Testing: `import Testing`, `@Test`, `#expect`."
+
+  no_package_dependencies:
+    regex: '\.package\('
+    included: '.*/Package\.swift'
+    message: "clam uses only the frameworks that ship with macOS. Do not add packages."

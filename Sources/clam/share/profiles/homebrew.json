@@ -1,0 +1,13 @@
+{
+  "description": "Tools installed with Homebrew",
+  "read": [                             // programs, libraries and certificates only
+    "/opt/homebrew/bin",
+    "/opt/homebrew/Cellar",
+    "/opt/homebrew/opt",
+    "/opt/homebrew/lib",
+    "/opt/homebrew/share",
+    "/opt/homebrew/etc/ca-certificates",
+    "/opt/homebrew/etc/openssl@3",
+    "/opt/homebrew/etc/openssl@4",
+  ],
+}

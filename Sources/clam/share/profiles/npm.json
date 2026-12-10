@@ -1,0 +1,4 @@
+{
+  "description": "The npm registry",
+  "domains": ["registry.npmjs.org"],
+}

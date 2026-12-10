@@ -1,0 +1,11 @@
+#!/bin/sh
+project_root=$(cd "$(dirname "$0")/.." && pwd)
+edited_file=$(jq -r '.tool_input.file_path')
+
+case "$edited_file" in
+  "$project_root"/*.swift) ;;
+  *) exit 0 ;;
+esac
+
+cd "$project_root" || exit 2
+swiftlint lint --quiet "$edited_file" >&2 || exit 2

@@ -1,0 +1,222 @@
+import Foundation
+import Policy
+
+public enum SeatbeltError: Error, CustomStringConvertible {
+    case unsafeText(String)
+    case missingSandboxExec
+
+    public var description: String {
+        switch self {
+        case .unsafeText(let text): "clam can't put \(text) into a rule: it holds a quote, a backslash or a line break"
+        case .missingSandboxExec: "/usr/bin/sandbox-exec is missing, so clam can't sandbox anything and won't start"
+        }
+    }
+}
+
+public struct SeatbeltRules: Sendable {
+    public let text: String
+
+    public static func forClam(_ policy: ClamPolicy, proxyPort: Int, base: URL) throws -> SeatbeltRules {
+        var rules = [try String(contentsOf: base, encoding: .utf8), ";; folders"]
+        for folder in policy.writable {
+            rules.append("(allow file-read* file-write* (subpath \(try string(folder))))")
+        }
+        // A tool reached through a link, like `~/.local/bin/claude`, also needs the link itself.
+        for folder in policy.readable {
+            rules.append("(allow file-read* (subpath \(try string(folder))))")
+            let link = realPath(folder.deletingLastPathComponent()) + "/" + folder.lastPathComponent
+            if link != realPath(folder) {
+                rules.append("(allow file-read* (literal \(try string(link))))")
+            }
+        }
+        rules.append(";; services")
+        for service in policy.services {
+            rules.append("(allow mach-lookup (global-name \(try string(service))))")
+        }
+        rules.append(";; network: only the proxy and the ports in \"ports\"")
+        rules.append("(allow network-outbound (remote ip \"localhost:\(proxyPort)\"))")
+        for port in policy.ports {
+            rules.append("(allow network-bind (local ip \"localhost:\(port)\"))")
+            rules.append("(allow network-inbound (local ip \"localhost:\(port)\"))")
+            rules.append("(allow network-outbound (remote ip \"localhost:\(port)\"))")
+        }
+        rules.append(";; profile rules")
+        rules += policy.rawRules
+        rules.append(";; protections: these come last, so nothing above can open them again")
+        for repository in policy.repositories {
+            rules += try gitDenies(below: repository)
+        }
+        rules.append("""
+            (deny file-read-data file-read-xattr file-write*
+              (require-all (subpath \(try string(policy.clamRoot)))
+                (require-not (subpath \(try string(policy.home))))
+                (require-not (subpath \(try string(policy.bin))))))
+            """)
+        return SeatbeltRules(text: rules.joined(separator: "\n") + "\n")
+    }
+
+    /// The proxy may use the network and write its two log files, and nothing else.
+    public static func forProxy(executable: URL, writing logs: [URL]) throws -> SeatbeltRules {
+        let program = URL(filePath: realPath(executable))
+        let logRules = try logs.map { "(allow file-read* file-write* (literal \(try string($0))))" }
+        let text = """
+            (version 1)
+            (deny default (with message "clam-proxy"))
+            (allow process-exec (literal \(try string(program))))
+            (allow file-read-metadata)
+            (allow file-read*
+              (literal "/")
+              (subpath "/usr/lib")
+              (subpath "/usr/share")
+              (subpath "/System")
+              (subpath "/private/etc")
+              (subpath "/private/var/db/timezone")
+              (literal "/dev/urandom")
+              (literal "/dev/random")
+              (literal "/dev/null")
+              (subpath \(try string(program.deletingLastPathComponent()))))
+            (allow file-write-data (literal "/dev/null"))
+            (allow sysctl-read)
+            (allow mach-lookup
+              (global-name "com.apple.dnssd.service")
+              (global-name "com.apple.SystemConfiguration.configd")
+              (global-name "com.apple.SystemConfiguration.DNSConfiguration")
+              (global-name "com.apple.networkd")
+              (global-name "com.apple.nehelper")
+              (global-name "com.apple.logd")
+              (global-name "com.apple.system.logger")
+              (global-name "com.apple.system.notification_center"))
+            (allow system-socket)
+            (allow network*)
+            \(logRules.joined(separator: "\n"))
+
+            """
+        return SeatbeltRules(text: text)
+    }
+
+    /// Nothing planted in `.git` may run later on your Mac: hooks, config, commondir, in submodules and worktrees too,
+    /// and `.git` itself can't be renamed, replaced or linked around these rules.
+    static func gitDenies(below folder: URL) throws -> [String] {
+        let prefix = "^" + regexEscaped(try checked(realPath(folder))) + "/(.*/)?\\.git"
+        return [
+            "(deny file-write* (regex #\"\(prefix)/(modules/.+/|worktrees/[^/]+/)?(hooks|config|commondir|config\\.worktree)(/.*)?$\"))",
+            "(deny file-write* (regex #\"\(prefix)$\"))",
+            "(deny file-write* (regex #\"\(prefix)/(modules|worktrees)(/[^/]+)?$\"))",
+        ]
+    }
+
+    static func string(_ url: URL) throws -> String {
+        try string(realPath(url))
+    }
+
+    /// Seatbelt matches the path a write lands on after links are followed, such as `/private/tmp` for `/tmp`.
+    /// A path that doesn't exist yet is kept as written.
+    static func realPath(_ url: URL) -> String {
+        let path = url.path(percentEncoded: false)
+        guard let resolved = unsafe realpath(path, nil) else {
+            return path
+        }
+        defer { unsafe free(resolved) }
+        return unsafe String(cString: resolved)
+    }
+
+    static func string(_ text: String) throws -> String {
+        "\"\(try checked(text))\""
+    }
+
+    static func checked(_ text: String) throws -> String {
+        guard !text.contains(where: { $0 == "\"" || $0 == "\\" || $0.isNewline }) else {
+            throw SeatbeltError.unsafeText(text)
+        }
+        return text
+    }
+
+    static func regexEscaped(_ text: String) -> String {
+        let special = Set(".*+?^${}()|[]\\")
+        return text.map { special.contains($0) ? "\\\($0)" : String($0) }.joined()
+    }
+}
+
+/// Where a program's output goes.
+public enum SandboxOutput: Sendable {
+    case terminal
+    case pipe(Pipe)
+    case discarded
+}
+
+public enum Sandbox {
+    static let sandboxExec = URL(filePath: "/usr/bin/sandbox-exec")
+
+    /// Runs one program under the rules and returns its exit status. Cancelling the task stops the program.
+    /// A program writing to the terminal gets it while it runs, so an interactive shell works and Ctrl-C reaches it alone.
+    public static func run(
+        _ command: [String],
+        rules: SeatbeltRules,
+        environment: [String: String],
+        output: SandboxOutput,
+    ) async throws -> Int32 {
+        guard FileManager.default.isExecutableFile(atPath: sandboxExec.path(percentEncoded: false)) else {
+            throw SeatbeltError.missingSandboxExec
+        }
+        try Task.checkCancellation()
+        let process = Process()
+        process.executableURL = sandboxExec
+        process.arguments = ["-p", rules.text] + command
+        process.environment = environment
+        let foreground = if case .terminal = output { true } else { false }
+        switch output {
+        case .terminal:
+            break
+        case .pipe(let pipe):
+            process.standardOutput = pipe
+        case .discarded:
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+        }
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                process.terminationHandler = { finished in
+                    if foreground {
+                        ForegroundTerminal.takeBack()
+                    }
+                    let status = finished.terminationStatus
+                    continuation.resume(returning: finished.terminationReason == .uncaughtSignal ? 128 + status : status)
+                }
+                do {
+                    try process.run()
+                    if foreground {
+                        ForegroundTerminal.handOver(to: process.processIdentifier)
+                    }
+                } catch {
+                    process.terminationHandler = nil
+                    continuation.resume(throwing: error)
+                }
+            }
+        } onCancel: {
+            if process.isRunning {
+                process.terminate()
+            }
+        }
+    }
+}
+
+/// `Process` starts each program in a process group of its own, which a shell can't read the terminal from.
+enum ForegroundTerminal {
+    static func handOver(to group: pid_t) {
+        guard isatty(STDIN_FILENO) == 1, tcgetpgrp(STDIN_FILENO) == getpgrp() else {
+            return
+        }
+        tcsetpgrp(STDIN_FILENO, group)
+        // A shell that read the terminal before this handover stopped itself; wake it.
+        kill(-group, SIGCONT)
+    }
+
+    static func takeBack() {
+        guard isatty(STDIN_FILENO) == 1 else {
+            return
+        }
+        let previous = signal(SIGTTOU, SIG_IGN)
+        tcsetpgrp(STDIN_FILENO, getpgrp())
+        signal(SIGTTOU, previous)
+    }
+}

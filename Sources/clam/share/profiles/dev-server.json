@@ -1,0 +1,4 @@
+{
+  "description": "File watching, for dev servers that reload on changes",
+  "services": ["com.apple.FSEvents"],
+}
