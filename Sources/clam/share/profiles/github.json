@@ -1,4 +1,5 @@
 {
-  "description": "GitHub over HTTPS",
+  "description": "GitHub over HTTPS, and certificate checks for gh",
+  "services": ["com.apple.trustd.agent"],
   "domains": ["github.com", "api.github.com", "codeload.github.com", "*.githubusercontent.com"],
 }

@@ -14,8 +14,6 @@
 (allow user-preference-read)
 
 (allow mach-lookup
-  (global-name "com.apple.trustd.agent")            ; certificate checks
-  (global-name "com.apple.TrustEvaluationAgent")   ; certificate checks by curl
   (global-name "com.apple.system.logger")
   (global-name "com.apple.logd")
   (global-name "com.apple.system.notification_center")
