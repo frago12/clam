@@ -3,13 +3,76 @@ import Network
 
 enum ResolverError: Error {
     case lookupFailed(String, Int32)
+    case timedOut
 }
 
-/// Looks a host up once and returns an address that may be dialed, so the answer can't change
+/// Looks a host up once and dials only the addresses it checked, so the answer can't change
 /// between the check and the connection.
 enum Resolver {
-    static func firstAllowedAddress(host: String) throws -> NWEndpoint.Host? {
-        try addresses(of: host).first { !AddressRules.isForbidden($0) }.flatMap(endpointHost)
+    /// The lookup blocks, so it runs off the shared async threads.
+    static func allowedAddresses(host: String) async throws -> [NWEndpoint.Host] {
+        let found = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<[[UInt8]], any Error>) in
+            DispatchQueue.global().async {
+                do {
+                    continuation.resume(returning: try addresses(of: host))
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+        return found.filter { !AddressRules.isForbidden($0) }.compactMap(endpointHost)
+    }
+
+    /// Tries each address in turn, so an unreachable IPv6 address falls back to IPv4.
+    static func connect(to addresses: [NWEndpoint.Host], port: Int) async throws -> NetworkConnection<TCP> {
+        var lastError: any Error = ResolverError.timedOut
+        for address in addresses {
+            let connection = NetworkConnection(to: .hostPort(host: address, port: NWEndpoint.Port(integerLiteral: UInt16(port)))) { TCP() }
+            do {
+                try await waitUntilEstablished(connection)
+                return connection
+            } catch {
+                lastError = error
+            }
+        }
+        throw lastError
+    }
+
+    static let connectTimeout = Duration.seconds(10)
+
+    /// Asking for the establishment report opens the connection. A refused address goes to `waiting`
+    /// and retries, so that counts as a failure here.
+    static func waitUntilEstablished(_ connection: NetworkConnection<TCP>) async throws {
+        let (states, continuation) = AsyncStream.makeStream(of: NetworkChannel<TCP>.State.self)
+        connection.onStateUpdate { _, state in continuation.yield(state) }
+        let established = try await withThrowingTaskGroup(of: Bool.self) { group in
+            group.addTask { try await connection.establishmentReport().duration >= 0 }
+            group.addTask { try await waitUntilReady(states) }
+            group.addTask {
+                try await Task.sleep(for: connectTimeout)
+                return false
+            }
+            let first = try await group.next()
+            group.cancelAll()
+            return first == true
+        }
+        guard established else {
+            throw ResolverError.timedOut
+        }
+    }
+
+    static func waitUntilReady(_ states: AsyncStream<NetworkChannel<TCP>.State>) async throws -> Bool {
+        for await state in states {
+            switch state {
+            case .ready:
+                return true
+            case .failed(let error), .waiting(let error):
+                throw error
+            default:
+                continue
+            }
+        }
+        return false
     }
 
     static func endpointHost(_ bytes: [UInt8]) -> NWEndpoint.Host? {

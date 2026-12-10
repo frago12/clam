@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import ProxyContract
 import Testing
 @testable import Proxy
@@ -61,5 +62,19 @@ struct ProxyTests {
     @Test func refusesPortsOutOfRange() {
         #expect(throws: ProxyRequestError.self) { try ProxyRequest(head: Data("CONNECT a.com:99999 HTTP/1.1\r\n\r\n".utf8)) }
         #expect(throws: ProxyRequestError.self) { try ProxyRequest(head: Data("CONNECT a.com:0 HTTP/1.1\r\n\r\n".utf8)) }
+    }
+
+    @Test func fallsBackToTheNextAddress() async throws {
+        let port = Int.random(in: 40_000...60_000)
+        let listener = Process()
+        listener.executableURL = URL(filePath: "/usr/bin/nc")
+        listener.arguments = ["-l", "127.0.0.1", String(port)]
+        try listener.run()
+        defer { listener.terminate() }
+        try await Task.sleep(for: .milliseconds(300))
+        let start = ContinuousClock.now
+        let connection = try await Resolver.connect(to: [.ipv6(.loopback), .ipv4(.loopback)], port: port)
+        #expect(ContinuousClock.now - start < Resolver.connectTimeout)
+        #expect(connection.remoteEndpoint == .hostPort(host: .ipv4(.loopback), port: NWEndpoint.Port(integerLiteral: UInt16(port))))
     }
 }

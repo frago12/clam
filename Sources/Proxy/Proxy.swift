@@ -47,14 +47,15 @@ struct ProxyConnection {
             guard decision.allowed else {
                 return try await refuse(request, reason: decision.reason)
             }
-            guard let address = try Resolver.firstAllowedAddress(host: request.host) else {
+            let addresses = try await Resolver.allowedAddresses(host: request.host)
+            guard !addresses.isEmpty else {
                 return try await refuse(request, reason: "resolves only to local or private addresses")
             }
             try record(request, allowed: true, reason: decision.reason)
             if launch.mode == .audit {
                 try AuditFile(at: launch.audit).record(request.host)
             }
-            let upstream = NetworkConnection(to: .hostPort(host: address, port: NWEndpoint.Port(integerLiteral: UInt16(request.port)))) { TCP() }
+            let upstream = try await Resolver.connect(to: addresses, port: request.port)
             if let forwardedHead = request.forwardedHead {
                 try await upstream.send(forwardedHead + rest)
             } else {
