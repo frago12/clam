@@ -11,7 +11,7 @@ import Session
 import Store
 import Tools
 
-let clamVersion = "0.6.0"
+let clamVersion = "0.7.0"
 
 enum UsageError: Error, CustomStringConvertible {
     case unknown([String])

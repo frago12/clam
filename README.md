@@ -59,7 +59,7 @@ Each clam lives in `~/.clam/<name>/`, out of the clam's own reach:
 
 ```text
 ~/.clam/
-  current -> versions/0.6.0
+  current -> versions/0.7.0
   profiles/*.json             your own profiles, shared by every clam
   project-a-3f2a1c/
     clam.json                 this clam's settings
