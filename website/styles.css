@@ -365,68 +365,130 @@ main > section + section {
   color: var(--pearl);
 }
 
-/* How it works */
+/* Architecture diagram */
 
-.how ol {
-  list-style: none;
-  counter-reset: step;
-  padding: 0;
-  margin: 2.5rem 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 2rem;
-}
-
-.how li {
-  counter-increment: step;
-  position: relative;
-  padding-top: 3.25rem;
-}
-
-.how li::before {
-  content: counter(step);
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 2.25rem;
-  height: 2.25rem;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--ring);
-  border-radius: 50%;
-  font-size: 0.9375rem;
-  color: var(--mist);
-}
-
-.how li:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  top: 1.125rem;
-  left: 2.75rem;
-  right: -1.5rem;
-  border-top: 1px solid var(--ring);
-}
-
-.how li p {
-  color: var(--mist);
-}
-
-.note {
-  border-left: 2px solid var(--allow);
-  padding-left: 1.25rem;
-}
-
-/* Start */
-
-.quick-start {
-  margin: 1.5rem 0 0;
-  padding: 1.5rem 1.75rem;
-  background: var(--deep);
-  border-radius: 14px;
+.diagram-scroll {
   overflow-x: auto;
-  line-height: 1.8;
+  margin: 2.5rem 0 2rem;
+}
+
+.diagram {
+  display: block;
   width: 100%;
-  max-width: 100%;
+  min-width: 760px;
+  height: auto;
+}
+
+.diagram .sandbox {
+  fill: none;
+  stroke: var(--ring);
+  stroke-width: 1.5;
+}
+
+.diagram .sandbox.inner {
+  fill: rgba(17, 40, 54, 0.6);
+}
+
+.diagram .sandbox-label {
+  font: 500 14px var(--sans);
+  fill: var(--mist);
+}
+
+.diagram .box rect {
+  fill: var(--deep);
+  stroke: var(--ring);
+  stroke-width: 1.5;
+}
+
+.diagram .box text {
+  text-anchor: middle;
+}
+
+.diagram .title {
+  font: 500 17px var(--sans);
+  fill: var(--pearl);
+}
+
+.diagram .sub {
+  font: 12px var(--mono);
+  fill: var(--mist);
+}
+
+.diagram .core rect {
+  stroke: var(--pearl);
+}
+
+.diagram .agent rect {
+  fill: var(--pearl);
+  stroke: none;
+}
+
+.diagram .agent .title {
+  fill: var(--abyss);
+}
+
+.diagram .agent .sub {
+  fill: var(--ring);
+}
+
+.diagram .inside rect,
+.diagram .allowed rect {
+  stroke: var(--allow);
+}
+
+.diagram .denied rect {
+  stroke: var(--deny);
+  stroke-dasharray: 5 4;
+  fill: none;
+}
+
+.diagram .link {
+  fill: none;
+  stroke: var(--mist);
+  stroke-width: 1.5;
+}
+
+.diagram .link.allowed {
+  stroke: var(--allow);
+}
+
+.diagram .link.denied {
+  stroke: var(--deny);
+}
+
+.diagram .link-label {
+  font: 12px var(--mono);
+  fill: var(--mist);
+}
+
+.diagram .link-label.denied {
+  fill: var(--deny);
+}
+
+/* Usage */
+
+.code-window {
+  margin: 1rem 0 1.5rem;
+  border: 1px solid var(--ring);
+  border-radius: 14px;
+  background: var(--deep);
+  overflow: hidden;
+}
+
+.code-window figcaption {
+  padding: 0.6rem 1.25rem;
+  border-bottom: 1px solid var(--ring);
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  color: var(--mist);
+  background: rgba(11, 28, 38, 0.5);
+}
+
+.code-window pre {
+  margin: 0;
+  padding: 1.25rem 1.5rem;
+  overflow-x: auto;
+  line-height: 1.6;
 }
 
 .prompt,
@@ -434,12 +496,27 @@ main > section + section {
   color: var(--mist);
 }
 
-.start p {
+.usage p {
   color: var(--mist);
 }
 
-.start h2 + p {
-  margin-top: 1.5rem;
+.usage-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 2.5rem clamp(2rem, 5vw, 5rem);
+  margin-top: 2rem;
+}
+
+.usage-grid > div {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+}
+
+.usage-grid .code-window {
+  align-self: start;
+  margin-bottom: 0;
 }
 
 /* Limits */
@@ -492,10 +569,6 @@ main > section + section {
 @media (max-width: 52rem) {
   .hero {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .how li:not(:last-child)::after {
-    display: none;
   }
 
   .top nav a:not(:last-child) {
