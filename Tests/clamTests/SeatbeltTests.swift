@@ -92,7 +92,11 @@ struct SeatbeltTests {
             try await Sandbox.run(command, rules: rules, environment: environment, output: .discarded)
         }
         let mainGit = main.appending(path: ".git")
-        #expect(try await run("/usr/bin/git", "-C", project.path(), "commit", "-q", "--allow-empty", "-m", "in the clam") == 0)
+        // The sandbox opens the Command Line Tools only; /usr/bin/git runs Xcode's git where xcode-select picks Xcode.
+        let toolsGit = "/Library/Developer/CommandLineTools/usr/bin/git"
+        if FileManager.default.isExecutableFile(atPath: toolsGit) {
+            #expect(try await run(toolsGit, "-C", project.path(), "commit", "-q", "--allow-empty", "-m", "in the clam") == 0)
+        }
         #expect(try await run("/usr/bin/touch", mainGit.appending(path: "HEAD").path()) != 0)
         #expect(try await run("/usr/bin/touch", mainGit.appending(path: "index").path()) != 0)
         #expect(try await run("/usr/bin/touch", mainGit.appending(path: "refs/heads/main").path()) != 0)
