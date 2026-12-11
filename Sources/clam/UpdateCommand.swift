@@ -26,7 +26,6 @@ extension Commands {
         let updater = try Updater(
             versions: clamRoot.appending(path: "versions"),
             current: clamRoot.appending(path: "current"),
-            previous: clamRoot.appending(path: "previous"),
             keyGeneration: clamRoot.appending(path: "release-key-generation"),
             server: releaseServer,
             rootKey: releaseRootKey,
@@ -36,8 +35,6 @@ extension Commands {
             let installed = try updater.installed()
             let newest = try await updater.newest()
             return terminal.done(installed < newest ? "clam \(newest) is available; you have \(installed)" : "clam \(installed) is the newest")
-        case "--rollback":
-            return terminal.done("Now on \(try updater.rollback()).")
         default:
             let installed = try updater.installed()
             let staged = try await updater.stage()

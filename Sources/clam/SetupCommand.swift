@@ -76,7 +76,7 @@ extension Commands {
 
             Profiles: base \(plan.config.profiles.joined(separator: " "))
 
-            Nothing has been created yet. Creating the clam writes its settings under ~/.clam/state.
+            Nothing has been created yet. Creating the clam writes its settings under ~/.clam.
             To change it later: `clam edit` opens the file, `clam setup` asks again.
             To give the clam more folders: add them under "folders" with `clam edit`.
 

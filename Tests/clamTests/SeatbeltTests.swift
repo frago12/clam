@@ -24,15 +24,15 @@ struct SeatbeltTests {
         let base = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appending(path: "clam-walls-\(UUID())")
         let project = base.appending(path: "project")
         let clamRoot = base.appending(path: "clam")
-        let home = clamRoot.appending(path: "state/p/home")
-        let bin = clamRoot.appending(path: "state/p/bin")
+        let home = clamRoot.appending(path: "p/home")
+        let bin = clamRoot.appending(path: "p/bin")
         let installed = base.appending(path: "versions/1.0")
         let program = installed.appending(path: "tool")
         let link = base.appending(path: "local-bin/tool")
         for folder in [project.appending(path: ".git/hooks"), home, bin, installed, link.deletingLastPathComponent()] {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         }
-        try Data("{}".utf8).write(to: clamRoot.appending(path: "state/p/clam.json"))
+        try Data("{}".utf8).write(to: clamRoot.appending(path: "p/clam.json"))
         try Data("#!/bin/sh\nexit 0\n".utf8).write(to: program)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path())
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: program)
@@ -53,7 +53,7 @@ struct SeatbeltTests {
         #expect(try await run("/usr/bin/touch", home.appending(path: "ok").path()) == 0)
         #expect(try await run("/usr/bin/touch", project.appending(path: ".git/hooks/pre-commit").path()) != 0)
         #expect(try await run("/bin/mv", project.appending(path: ".git").path(), project.appending(path: "g").path()) != 0)
-        #expect(try await run("/bin/cat", clamRoot.appending(path: "state/p/clam.json").path()) != 0)
+        #expect(try await run("/bin/cat", clamRoot.appending(path: "p/clam.json").path()) != 0)
         #expect(try await run("/usr/bin/touch", base.appending(path: "outside").path()) != 0)
         #expect(try await run(bin.appending(path: "tool").path(), "linked tools run") == 0)
         #expect(try await run("/bin/ls", link.deletingLastPathComponent().path()) != 0)
@@ -65,8 +65,8 @@ struct SeatbeltTests {
         let main = base.appending(path: "main")
         let project = base.appending(path: "wt")
         let clamRoot = base.appending(path: "clam")
-        let home = clamRoot.appending(path: "state/p/home")
-        let bin = clamRoot.appending(path: "state/p/bin")
+        let home = clamRoot.appending(path: "p/home")
+        let bin = clamRoot.appending(path: "p/bin")
         for folder in [main, home, bin] {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         }

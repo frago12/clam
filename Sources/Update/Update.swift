@@ -22,7 +22,6 @@ public struct Version: Comparable, Sendable, CustomStringConvertible {
 
 public enum UpdateError: Error, CustomStringConvertible {
     case notInstalled
-    case noPrevious
     case badSignature(String)
     case badReleaseKey(String)
     case replacedReleaseKey(Int, seen: Int)
@@ -34,7 +33,6 @@ public enum UpdateError: Error, CustomStringConvertible {
     public var description: String {
         switch self {
         case .notInstalled: "this clam wasn't installed with install.sh, so it can't update itself"
-        case .noPrevious: "there is no previous version to go back to"
         case .badSignature(let file): "the signature of \(file) doesn't match the key that should have signed it"
         case .badReleaseKey(let text): "\"\(text)\" isn't a generation and a release key"
         case .replacedReleaseKey(let offered, let seen):
@@ -47,22 +45,21 @@ public enum UpdateError: Error, CustomStringConvertible {
     }
 }
 
-/// Owns `~/.clam/versions/`, the `current` and `previous` links and the release signatures.
+/// Owns `~/.clam/versions/`, the `current` link and the release signatures.
+/// A new release is unpacked beside the one in use, checked, then put in use by switching `current` in one step.
 ///
 /// The root key, kept offline, signs `release-key`: a generation and the key CI signs releases with.
 /// Once clam has seen a generation it refuses older ones, so a leaked release key can be replaced.
 public struct Updater: Sendable {
     let versions: URL
     let current: URL
-    let previous: URL
     let keyGeneration: URL
     let server: URL
     let rootKey: Curve25519.Signing.PublicKey
 
-    public init(versions: URL, current: URL, previous: URL, keyGeneration: URL, server: URL, rootKey: Data) throws {
+    public init(versions: URL, current: URL, keyGeneration: URL, server: URL, rootKey: Data) throws {
         self.versions = versions
         self.current = current
-        self.previous = previous
         self.keyGeneration = keyGeneration
         self.server = server
         self.rootKey = try Curve25519.Signing.PublicKey(rawRepresentation: rootKey)
@@ -102,24 +99,14 @@ public struct Updater: Sendable {
         return StagedRelease(version: version, folder: folder)
     }
 
-    /// Switches back to the version before the current one.
-    public func rollback() throws -> Version {
-        guard FileManager.default.fileExists(atPath: previous.path(percentEncoded: false)) else {
-            throw UpdateError.noPrevious
-        }
-        try switchCurrent(to: FileManager.default.destinationOfSymbolicLink(atPath: previous.path(percentEncoded: false)))
-        return try installed()
-    }
-
-    /// Puts a staged release in use.
+    /// Puts a staged release in use and deletes every other version.
+    /// Programs already running from an old version keep running: they hold their files open.
     public func activate(_ staged: StagedRelease) throws {
-        try switchCurrent(to: "versions/\(staged.version)")
-    }
-
-    /// Points `previous` at the version in use and `current` at `target`.
-    private func switchCurrent(to target: String) throws {
-        try Links.point(previous, at: FileManager.default.destinationOfSymbolicLink(atPath: current.path(percentEncoded: false)))
-        try Links.point(current, at: target)
+        try Links.point(current, at: "versions/\(staged.version)")
+        let folders = try FileManager.default.contentsOfDirectory(at: versions, includingPropertiesForKeys: nil)
+        for folder in folders where folder.lastPathComponent != staged.version.description {
+            try FileManager.default.removeItem(at: folder)
+        }
     }
 
     func newest(signedBy releaseKey: Curve25519.Signing.PublicKey) async throws -> Version {

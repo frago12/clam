@@ -6,15 +6,16 @@ public struct Clam: Sendable {
     static let configName = "clam.json"
 
     public let folder: URL
-    let state: URL
+    /// `~/.clam/<name>`: the clam's settings, private home, secrets, tool links and logs.
+    let directory: URL
 
-    public var name: String { state.lastPathComponent }
-    public var configFile: URL { state.appending(path: Self.configName) }
-    public var home: URL { state.appending(path: "home") }
-    public var envFile: URL { state.appending(path: "env") }
-    public var bin: URL { state.appending(path: "bin") }
-    public var auditFile: URL { state.appending(path: "audit.jsonl") }
-    public var proxyLog: URL { state.appending(path: "proxy.log") }
+    public var name: String { directory.lastPathComponent }
+    public var configFile: URL { directory.appending(path: Self.configName) }
+    public var home: URL { directory.appending(path: "home") }
+    public var envFile: URL { directory.appending(path: "env") }
+    public var bin: URL { directory.appending(path: "bin") }
+    public var auditFile: URL { directory.appending(path: "audit.jsonl") }
+    public var proxyLog: URL { directory.appending(path: "proxy.log") }
 }
 
 public enum StoreError: Error, CustomStringConvertible {
@@ -27,12 +28,13 @@ public enum StoreError: Error, CustomStringConvertible {
     }
 }
 
+/// Each clam is a folder of `~/.clam` holding `clam.json`. clam's own folders there, such as `versions`, hold none.
 public struct ClamStore: Sendable {
-    let state: URL
+    let root: URL
     let userHome: URL
 
-    public init(state: URL, userHome: URL) {
-        self.state = state
+    public init(root: URL, userHome: URL) {
+        self.root = root
         self.userHome = userHome
     }
 
@@ -51,7 +53,7 @@ public struct ClamStore: Sendable {
         if try all().contains(where: { HomePath.normalized($0.folder) == path }) {
             throw StoreError.alreadyExists(folder)
         }
-        let clam = Clam(folder: folder, state: state.appending(path: Self.name(for: folder)))
+        let clam = Clam(folder: folder, directory: root.appending(path: Self.name(for: folder)))
         let files = FileManager.default
         try files.createDirectory(at: clam.home, withIntermediateDirectories: true)
         try config.write(to: clam.configFile)
@@ -63,10 +65,10 @@ public struct ClamStore: Sendable {
     }
 
     public func all() throws -> [Clam] {
-        guard FileManager.default.fileExists(atPath: state.path(percentEncoded: false)) else {
+        guard FileManager.default.fileExists(atPath: root.path(percentEncoded: false)) else {
             return []
         }
-        let folders = try FileManager.default.contentsOfDirectory(at: state, includingPropertiesForKeys: nil)
+        let folders = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
         var clams: [Clam] = []
         for folder in folders {
             let configFile = folder.appending(path: Clam.configName)
@@ -74,13 +76,13 @@ public struct ClamStore: Sendable {
                 continue
             }
             let saved = try JSONC.read(SavedFolder.self, from: configFile)
-            clams.append(Clam(folder: HomePath.expand(saved.folder, home: userHome), state: folder))
+            clams.append(Clam(folder: HomePath.expand(saved.folder, home: userHome), directory: folder))
         }
         return clams.sorted { $0.name < $1.name }
     }
 
     public func remove(_ clam: Clam) throws {
-        try FileManager.default.removeItem(at: clam.state)
+        try FileManager.default.removeItem(at: clam.directory)
     }
 
     static func name(for folder: URL) -> String {

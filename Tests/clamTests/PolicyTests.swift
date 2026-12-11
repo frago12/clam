@@ -25,8 +25,8 @@ struct PolicyTests {
             profiles: profiles,
             toolPaths: [URL(filePath: "/opt/homebrew/Cellar/node/26")],
             hookFolders: [],
-            home: root.appending(path: "state/a-1/home"),
-            bin: root.appending(path: "state/a-1/bin"),
+            home: root.appending(path: "a-1/home"),
+            bin: root.appending(path: "a-1/bin"),
             userHome: home,
             clamRoot: root,
         )
@@ -41,16 +41,16 @@ struct PolicyTests {
         #expect(policy.writable.map { $0.path() } == ["/Users/me/code/a"] + [
             "objects", "logs", "refs/remotes", "refs/tags", "refs/stash", "refs/stash.lock", "packed-refs.lock", "worktrees/a",
             "refs/heads/feature/a", "refs/heads/feature/a.lock",
-        ].map { mainGit + $0 } + ["/Users/me/shared", "/Users/me/.clam/state/a-1/home"])
+        ].map { mainGit + $0 } + ["/Users/me/shared", "/Users/me/.clam/a-1/home"])
         #expect(policy.readable.map { $0.path() } == [
-            "/opt/homebrew/lib", "/Users/me/code/main/.git", "/opt/homebrew/Cellar/node/26", "/Users/me/.clam/state/a-1/bin",
+            "/opt/homebrew/lib", "/Users/me/code/main/.git", "/opt/homebrew/Cellar/node/26", "/Users/me/.clam/a-1/bin",
         ])
         #expect(policy.domains == ["a.com", "b.com", "c.com"])
         #expect(policy.ports == [3000])
-        #expect(policy.searchPath.map { $0.path() }.prefix(2) == ["/Users/me/.clam/state/a-1/bin", "/opt/homebrew/bin"])
+        #expect(policy.searchPath.map { $0.path() }.prefix(2) == ["/Users/me/.clam/a-1/bin", "/opt/homebrew/bin"])
     }
 
-    @Test(arguments: ["~", "/Users", "/", "~/.clam", "~/.clam/state/other"])
+    @Test(arguments: ["~", "/Users", "/", "~/.clam", "~/.clam/other"])
     func refusesFoldersThatReachTheSettings(folder: String) {
         #expect(throws: PolicyError.self) { try resolve(write: [folder]) }
         #expect(throws: PolicyError.self) { try resolve(read: [folder]) }

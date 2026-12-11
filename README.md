@@ -18,7 +18,7 @@ Everything else is denied: the rest of your home, Keychain, `~/.ssh`, other proj
 curl -fsSL https://raw.githubusercontent.com/frago12/clam/main/install.sh | sh
 ```
 
-This puts the release in `~/.clam/versions/` and links `clam` into `~/.local/bin`. Later, `clam update` downloads the newest release, checks its signature, runs `clam check` and switches only if it passes. `clam update --rollback` goes back.
+This puts the release in `~/.clam/versions/` and links `clam` into `~/.local/bin`. Later, `clam update` downloads the newest release, checks its signature, runs `clam check` and switches only if it passes, then deletes the version it replaced.
 
 ## Quick start
 
@@ -50,18 +50,18 @@ Every command works on the folder you're in.
 | `clam profiles` | Every profile and what it adds |
 | `clam ls` | Every folder with a clam on this Mac |
 | `clam rm` | Remove this folder's clam: its settings and private home |
-| `clam update [--check \| --rollback]` | Update clam |
+| `clam update [--check]` | Update clam |
 | `clam version` | The installed version |
 
 ## Configuration
 
-Each clam lives under `~/.clam/state/<name>/`, out of the clam's own reach:
+Each clam lives in `~/.clam/<name>/`, out of the clam's own reach:
 
 ```text
 ~/.clam/
   current -> versions/0.6.0
   profiles/*.json             your own profiles, shared by every clam
-  state/project-a-3f2a1c/
+  project-a-3f2a1c/
     clam.json                 this clam's settings
     home/                     private home: logins, caches, installs
     env                       secrets

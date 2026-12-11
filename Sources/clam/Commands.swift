@@ -52,7 +52,7 @@ struct Commands {
         }
         self.executable = executable.resolvingSymlinksInPath()
         self.share = share
-        store = ClamStore(state: clamRoot.appending(path: "state"), userHome: userHome)
+        store = ClamStore(root: clamRoot, userHome: userHome)
         catalog = ProfileCatalog(shipped: share.appending(path: "profiles"), user: clamRoot.appending(path: "profiles"))
     }
 

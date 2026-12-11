@@ -13,7 +13,7 @@ struct UpdateTests {
 
     func updater() throws -> Updater {
         try Updater(
-            versions: versions, current: root.appending(path: "current"), previous: root.appending(path: "previous"),
+            versions: versions, current: root.appending(path: "current"),
             keyGeneration: root.appending(path: "release-key-generation"),
             server: server, rootKey: rootKey.publicKey.rawRepresentation,
         )
@@ -50,7 +50,8 @@ struct UpdateTests {
         #expect(Version("1.2") == nil)
     }
 
-    @Test func stagesActivatesAndRollsBack() async throws {
+    @Test func stagesActivatesAndKeepsOnlyTheNewVersion() async throws {
+        try FileManager.default.createDirectory(at: versions.appending(path: "0.3.0"), withIntermediateDirectories: true)
         try install("0.4.0")
         try publishReleaseKey(1, key)
         try release("0.5.0")
@@ -61,7 +62,7 @@ struct UpdateTests {
         try updater.activate(staged)
         #expect(try updater.installed().description == "0.5.0")
         #expect(try String(contentsOf: versions.appending(path: "0.5.0/clam"), encoding: .utf8) == "clam 0.5.0")
-        #expect(try updater.rollback().description == "0.4.0")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: versions.path()) == ["0.5.0"])
     }
 
     @Test func refusesABadSignatureAndOlderVersions() async throws {

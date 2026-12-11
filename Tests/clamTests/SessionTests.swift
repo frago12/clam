@@ -13,7 +13,7 @@ struct SessionTests {
                 folder: "/work/a", profiles: [], folders: .init(write: [], read: []), tools: [:],
                 network: .init(domains: [], ports: []), mainRepository: nil, worktree: nil, branch: nil,
             ),
-            profiles: [], toolPaths: [], hookFolders: [], home: URL(filePath: "/c/state/a/home"), bin: URL(filePath: "/c/state/a/bin"),
+            profiles: [], toolPaths: [], hookFolders: [], home: URL(filePath: "/c/a/home"), bin: URL(filePath: "/c/a/bin"),
             userHome: URL(filePath: "/Users/me"), clamRoot: URL(filePath: "/c"),
         )
         return ClamSession(
@@ -37,11 +37,11 @@ struct SessionTests {
 
     @Test func buildsTheEnvironmentFromNothing() throws {
         let environment = try session().environment(network: .audit, proxyPort: 4242)
-        #expect(environment["HOME"] == "/c/state/a/home")
-        #expect(environment["TMPDIR"] == "/c/state/a/home/tmp")
+        #expect(environment["HOME"] == "/c/a/home")
+        #expect(environment["TMPDIR"] == "/c/a/home/tmp")
         #expect(environment["HTTPS_PROXY"] == "http://127.0.0.1:4242")
         #expect(environment["CLAM"] == "a audit")
-        #expect(environment["PATH"] == "/c/state/a/bin:/usr/bin:/bin:/usr/sbin:/sbin")
+        #expect(environment["PATH"] == "/c/a/bin:/usr/bin:/bin:/usr/sbin:/sbin")
         #expect(environment["SSH_AUTH_SOCK"] == nil)
         #expect(environment["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] == "1")
     }
