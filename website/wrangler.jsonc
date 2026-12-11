@@ -1,0 +1,6 @@
+{
+  "name": "clam",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "." },
+  "routes": [{ "pattern": "getclam.sh", "custom_domain": true }]
+}
