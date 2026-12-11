@@ -123,6 +123,7 @@ clam audit ls               # read the list before saving
 clam audit save
 ```
 
+- Don't run `/login` inside the clam. With no Keychain, Claude Code saves the login to `~/.claude/.credentials.json` in the private home, where any program in the clam can read it. If you already logged in, delete that file and use the token. The token is still readable through the environment, but it only works for Claude Code requests, has no refresh token and can be revoked by itself.
 - Turn off the agent's own sandbox (e.g. Claude Code's `/sandbox`); macOS won't nest them.
 - SSH remotes don't work; use HTTPS with a token.
 - `git clone`, `git init`, `git config`, `git remote add` and `git push -u` write `.git/config`, so run them outside the clam.
@@ -143,7 +144,7 @@ Seatbelt can't filter by host name, so the sandbox only lets programs reach the 
 
 A clam doesn't protect against:
 
-- Secrets in `env`: any program in the clam can read them and send them to an allowed host.
+- Secrets in `env` or the private home (agent logins, `.claude.json`, history): any program in the clam can read them and send them to an allowed host.
 - Allowed hosts used as a way out. `github.com` or `registry.npmjs.org` accept any account, so treat every allowed host as a place your project could be sent. Give tokens the narrowest scope.
 - Local ports: a service in `ports` runs outside the sandbox and can do whatever it can do (e.g. a Postgres superuser can run shell commands).
 - Files the agent changed that you later run outside the clam: npm scripts, Makefiles, `.husky/`, `.claude/settings.json`, `.envrc`, `.vscode/tasks.json`.
