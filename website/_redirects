@@ -1,0 +1,2 @@
+/install.sh https://raw.githubusercontent.com/frago12/clam/main/install.sh 302
+/download/* https://github.com/frago12/clam/releases/latest/download/:splat 302

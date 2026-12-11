@@ -15,7 +15,7 @@ Everything else is denied: the rest of your home, Keychain, `~/.ssh`, other proj
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/frago12/clam/main/install.sh | sh
+curl -fsSL https://getclam.sh/install.sh | sh
 ```
 
 This puts the release in `~/.clam/versions/` and links `clam` into `~/.local/bin`. Later, `clam update` downloads the newest release, checks its signature, runs `clam check` and switches only if it passes, then deletes the version it replaced.

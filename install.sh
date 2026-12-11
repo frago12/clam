@@ -1,10 +1,10 @@
 #!/bin/sh
 # Installs the newest clam release:
-#   curl -fsSL https://raw.githubusercontent.com/frago12/clam/main/install.sh | sh
+#   curl -fsSL https://getclam.sh/install.sh | sh
 # Later updates come from `clam update`, which checks each release's signature.
 set -eu
 
-server="https://github.com/frago12/clam/releases/latest/download"
+server="https://getclam.sh/download"
 root="$HOME/.clam"
 bin="$HOME/.local/bin"
 

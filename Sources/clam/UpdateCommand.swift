@@ -1,8 +1,8 @@
 import Foundation
 import Update
 
-/// The newest GitHub release, signed in CI by `.github/workflows/release.yml` with the key the root key vouches for.
-let releaseServer = URL(string: "https://github.com/frago12/clam/releases/latest/download/")
+/// The newest GitHub release, redirected through getclam.sh and signed in CI by `.github/workflows/release.yml` with the key the root key vouches for.
+let releaseServer = URL(string: "https://getclam.sh/download/")
 /// Kept offline. `.github/root-key.swift` signs `release-key` with it.
 let releaseRootKey = Data(base64Encoded: "OTGg4swQkrHH3/PUkfk5B0pOIo1yT+Ao2fnvr6Tf/EM=")
 
