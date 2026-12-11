@@ -1,9 +1,10 @@
 import Foundation
 import Update
 
-/// The newest GitHub release, signed in CI by `.github/workflows/release.yml`.
+/// The newest GitHub release, signed in CI by `.github/workflows/release.yml` with the key the root key vouches for.
 let releaseServer = URL(string: "https://github.com/frago12/clam/releases/latest/download/")
-let releasePublicKey = Data(base64Encoded: "KnXqNIn4zKR7gmYpASnL+zkAXsGa/LYjrIOUXJ+tCmc=")
+/// Kept offline. `.github/root-key.swift` signs `release-key` with it.
+let releaseRootKey = Data(base64Encoded: "OTGg4swQkrHH3/PUkfk5B0pOIo1yT+Ao2fnvr6Tf/EM=")
 
 enum UpdateCommandError: Error, CustomStringConvertible {
     case noReleaseServer
@@ -11,7 +12,7 @@ enum UpdateCommandError: Error, CustomStringConvertible {
 
     var description: String {
         switch self {
-        case .noReleaseServer: "this build of clam has no valid release server or signing key"
+        case .noReleaseServer: "this build of clam has no valid release server or root key"
         case .checkFailed(let version): "clam \(version) failed `clam check`, so you stay on the version you have"
         }
     }
@@ -19,15 +20,16 @@ enum UpdateCommandError: Error, CustomStringConvertible {
 
 extension Commands {
     func update(_ arguments: [String]) async throws -> Int32 {
-        guard let releaseServer, let releasePublicKey else {
+        guard let releaseServer, let releaseRootKey else {
             throw UpdateCommandError.noReleaseServer
         }
         let updater = try Updater(
             versions: clamRoot.appending(path: "versions"),
             current: clamRoot.appending(path: "current"),
             previous: clamRoot.appending(path: "previous"),
+            keyGeneration: clamRoot.appending(path: "release-key-generation"),
             server: releaseServer,
-            publicKey: releasePublicKey,
+            rootKey: releaseRootKey,
         )
         switch arguments.first {
         case "--check":

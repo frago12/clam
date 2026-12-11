@@ -24,6 +24,8 @@ public enum UpdateError: Error, CustomStringConvertible {
     case notInstalled
     case noPrevious
     case badSignature(String)
+    case badReleaseKey(String)
+    case replacedReleaseKey(Int, seen: Int)
     case badVersion(String)
     case notNewer(Version, installed: Version)
     case unsafeEntry(String)
@@ -33,7 +35,10 @@ public enum UpdateError: Error, CustomStringConvertible {
         switch self {
         case .notInstalled: "this clam wasn't installed with install.sh, so it can't update itself"
         case .noPrevious: "there is no previous version to go back to"
-        case .badSignature(let file): "the signature of \(file) doesn't match clam's public key"
+        case .badSignature(let file): "the signature of \(file) doesn't match the key that should have signed it"
+        case .badReleaseKey(let text): "\"\(text)\" isn't a generation and a release key"
+        case .replacedReleaseKey(let offered, let seen):
+            "the server offers release key \(offered), but clam has seen key \(seen), which replaced it"
         case .badVersion(let text): "\"\(text)\" isn't a version"
         case .notNewer(let offered, let installed): "the server offers \(offered), which isn't newer than \(installed)"
         case .unsafeEntry(let entry): "the release holds \(entry), which is a link or leaves its folder"
@@ -42,20 +47,25 @@ public enum UpdateError: Error, CustomStringConvertible {
     }
 }
 
-/// Owns `~/.clam/versions/`, the `current` and `previous` links and the release signature.
+/// Owns `~/.clam/versions/`, the `current` and `previous` links and the release signatures.
+///
+/// The root key, kept offline, signs `release-key`: a generation and the key CI signs releases with.
+/// Once clam has seen a generation it refuses older ones, so a leaked release key can be replaced.
 public struct Updater: Sendable {
     let versions: URL
     let current: URL
     let previous: URL
+    let keyGeneration: URL
     let server: URL
-    let publicKey: Curve25519.Signing.PublicKey
+    let rootKey: Curve25519.Signing.PublicKey
 
-    public init(versions: URL, current: URL, previous: URL, server: URL, publicKey: Data) throws {
+    public init(versions: URL, current: URL, previous: URL, keyGeneration: URL, server: URL, rootKey: Data) throws {
         self.versions = versions
         self.current = current
         self.previous = previous
+        self.keyGeneration = keyGeneration
         self.server = server
-        self.publicKey = try Curve25519.Signing.PublicKey(rawRepresentation: publicKey)
+        self.rootKey = try Curve25519.Signing.PublicKey(rawRepresentation: rootKey)
     }
 
     public func installed() throws -> Version {
@@ -72,22 +82,19 @@ public struct Updater: Sendable {
 
     /// The newest version, from a signed `latest` file, so an old release can't be passed off as new.
     public func newest() async throws -> Version {
-        let text = String(decoding: try await verifiedDownload("latest"), as: UTF8.self)
-        guard let version = Version(text) else {
-            throw UpdateError.badVersion(text)
-        }
-        return version
+        try await newest(signedBy: releaseKey())
     }
 
     /// Downloads, verifies and unpacks the newest release beside the installed ones. It isn't in use yet.
     public func stage() async throws -> StagedRelease {
         let installed = try installed()
-        let version = try await newest()
+        let releaseKey = try await releaseKey()
+        let version = try await newest(signedBy: releaseKey)
         guard installed < version else {
             throw UpdateError.notNewer(version, installed: installed)
         }
         let archive = versions.appending(path: ".clam-\(version).tar.gz")
-        try await verifiedDownload("clam-\(version).tar.gz").write(to: archive)
+        try await verifiedDownload("clam-\(version).tar.gz", signedBy: releaseKey).write(to: archive)
         let folder = versions.appending(path: version.description)
         let unpacked = Result { try Self.unpack(archive, into: folder) }
         try FileManager.default.removeItem(at: archive)
@@ -115,12 +122,49 @@ public struct Updater: Sendable {
         try Links.point(current, at: target)
     }
 
-    func verifiedDownload(_ name: String) async throws -> Data {
+    func newest(signedBy releaseKey: Curve25519.Signing.PublicKey) async throws -> Version {
+        let text = String(decoding: try await verifiedDownload("latest", signedBy: releaseKey), as: UTF8.self)
+        guard let version = Version(text) else {
+            throw UpdateError.badVersion(text)
+        }
+        return version
+    }
+
+    /// The key in the root-signed `release-key`. A newer generation is remembered, so the key it replaced is refused from then on.
+    func releaseKey() async throws -> Curve25519.Signing.PublicKey {
+        let text = String(decoding: try await verifiedDownload("release-key", signedBy: rootKey), as: UTF8.self)
+        let lines = text.split(separator: "\n")
+        guard lines.count == 2, let generation = Int(lines[0]), let raw = Data(base64Encoded: String(lines[1])) else {
+            throw UpdateError.badReleaseKey(text)
+        }
+        let seen = try seenGeneration()
+        guard generation >= seen else {
+            throw UpdateError.replacedReleaseKey(generation, seen: seen)
+        }
+        let releaseKey = try Curve25519.Signing.PublicKey(rawRepresentation: raw)
+        if generation > seen {
+            try Data("\(generation)\n".utf8).write(to: keyGeneration, options: .atomic)
+        }
+        return releaseKey
+    }
+
+    func seenGeneration() throws -> Int {
+        guard FileManager.default.fileExists(atPath: keyGeneration.path(percentEncoded: false)) else {
+            return 0
+        }
+        let text = try String(contentsOf: keyGeneration, encoding: .utf8)
+        guard let generation = Int(text.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+            throw UpdateError.badReleaseKey(text)
+        }
+        return generation
+    }
+
+    func verifiedDownload(_ name: String, signedBy key: Curve25519.Signing.PublicKey) async throws -> Data {
         async let download = URLSession.shared.data(from: server.appending(path: name))
         async let signatureDownload = URLSession.shared.data(from: server.appending(path: "\(name).sig"))
         let (data, _) = try await download
         let (signature, _) = try await signatureDownload
-        guard publicKey.isValidSignature(signature, for: data) else {
+        guard key.isValidSignature(signature, for: data) else {
             throw UpdateError.badSignature(name)
         }
         return data

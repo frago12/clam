@@ -31,7 +31,9 @@ jobs:
       - name: Sign
         env:
           CLAM_SIGNING_KEY: ${{ secrets.CLAM_SIGNING_KEY }}
-        run: swift .github/sign.swift dist/latest "dist/clam-$VERSION.tar.gz"
+        run: |
+          swift .github/sign.swift dist/latest "dist/clam-$VERSION.tar.gz"
+          cp .github/release-key .github/release-key.sig dist/
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

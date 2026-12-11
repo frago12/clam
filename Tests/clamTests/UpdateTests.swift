@@ -5,6 +5,7 @@ import Testing
 
 struct UpdateTests {
     let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appending(path: "clam-update-\(UUID())")
+    let rootKey = Curve25519.Signing.PrivateKey()
     let key = Curve25519.Signing.PrivateKey()
 
     var server: URL { root.appending(path: "server") }
@@ -13,8 +14,14 @@ struct UpdateTests {
     func updater() throws -> Updater {
         try Updater(
             versions: versions, current: root.appending(path: "current"), previous: root.appending(path: "previous"),
-            server: server, publicKey: key.publicKey.rawRepresentation,
+            keyGeneration: root.appending(path: "release-key-generation"),
+            server: server, rootKey: rootKey.publicKey.rawRepresentation,
         )
+    }
+
+    func publishReleaseKey(_ generation: Int, _ releaseKey: Curve25519.Signing.PrivateKey, signedBy signer: Curve25519.Signing.PrivateKey? = nil) throws {
+        let data = Data("\(generation)\n\(releaseKey.publicKey.rawRepresentation.base64EncodedString())\n".utf8)
+        try publish("release-key", data, signedBy: signer ?? rootKey)
     }
 
     func publish(_ name: String, _ data: Data, signedBy signer: Curve25519.Signing.PrivateKey? = nil) throws {
@@ -23,14 +30,14 @@ struct UpdateTests {
         try (signer ?? key).signature(for: data).write(to: server.appending(path: "\(name).sig"))
     }
 
-    func release(_ version: String) throws {
+    func release(_ version: String, signedBy signer: Curve25519.Signing.PrivateKey? = nil) throws {
         let staging = root.appending(path: "build-\(version)")
         try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
         try "clam \(version)".write(to: staging.appending(path: "clam"), atomically: true, encoding: .utf8)
         let archive = root.appending(path: "clam-\(version).tar.gz")
         #expect(try Updater.tar(["-czf", archive.path(), "-C", staging.path(), "."]).isEmpty)
-        try publish("clam-\(version).tar.gz", Data(contentsOf: archive))
-        try publish("latest", Data(version.utf8))
+        try publish("clam-\(version).tar.gz", Data(contentsOf: archive), signedBy: signer)
+        try publish("latest", Data(version.utf8), signedBy: signer)
     }
 
     func install(_ version: String) throws {
@@ -45,6 +52,7 @@ struct UpdateTests {
 
     @Test func stagesActivatesAndRollsBack() async throws {
         try install("0.4.0")
+        try publishReleaseKey(1, key)
         try release("0.5.0")
         let updater = try updater()
         #expect(try await updater.newest().description == "0.5.0")
@@ -58,10 +66,32 @@ struct UpdateTests {
 
     @Test func refusesABadSignatureAndOlderVersions() async throws {
         try install("0.5.0")
+        try publishReleaseKey(1, key)
         try publish("latest", Data("0.6.0".utf8), signedBy: Curve25519.Signing.PrivateKey())
         await #expect(throws: UpdateError.self) { try await updater().newest() }
         try publish("latest", Data("0.4.0".utf8))
         await #expect(throws: UpdateError.self) { try await updater().stage() }
+    }
+
+    @Test func refusesAReleaseKeyTheRootKeyDidntSign() async throws {
+        try install("0.4.0")
+        try publishReleaseKey(1, key, signedBy: key)
+        try release("0.5.0")
+        await #expect(throws: UpdateError.self) { try await updater().newest() }
+    }
+
+    @Test func refusesAReplacedReleaseKey() async throws {
+        try install("0.4.0")
+        let newKey = Curve25519.Signing.PrivateKey()
+        try publishReleaseKey(2, newKey)
+        try release("0.5.0", signedBy: newKey)
+        #expect(try await updater().newest().description == "0.5.0")
+
+        try publishReleaseKey(1, key)
+        try release("0.6.0")
+        await #expect(throws: UpdateError.self) { try await updater().newest() }
+        try publishReleaseKey(2, newKey)
+        await #expect(throws: UpdateError.self) { try await updater().newest() }
     }
 
     @Test(arguments: ["symbolic link", "hard link", "dot dot"])
