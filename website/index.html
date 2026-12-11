@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>clam: a shell around your coding agent</title>
+  <meta name="description" content="clam runs coding agents inside one project folder on macOS, walled in by Apple's own sandbox. Nothing third-party to install.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <a class="wordmark" href="#">clam</a>
+    <nav>
+      <a href="#use-cases">Use cases</a>
+      <a href="#how-it-works">How it works</a>
+      <a href="#limits">Limits</a>
+      <a href="https://github.com/frago12/clam">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-text">
+        <h1>A shell around your coding agent.</h1>
+        <p class="lede">
+          Run coding agents inside one project folder on your Mac, walled in by Apple's own sandbox.
+        </p>
+        <div class="install">
+          <code id="install-command">curl -fsSL https://raw.githubusercontent.com/frago12/clam/main/install.sh | sh</code>
+          <button type="button" class="copy" data-copy="install-command">Copy</button>
+        </div>
+        <p class="needs">Needs an Apple silicon Mac on macOS 26 or 27 and the Command Line Tools. Nothing third-party to install.</p>
+      </div>
+      <figure class="map">
+        <svg id="map" viewBox="0 0 770 460" role="img" aria-label="The agent sits inside layered walls with the project, a private home and its tools. SSH keys, the Keychain, other projects and /tmp are outside. Network traffic leaves only through the proxy.">
+          <g class="rings" id="rings"></g>
+          <g id="nodes"></g>
+          <circle id="pulse" r="7" class="pulse" cx="370" cy="225"/>
+        </svg>
+        <figcaption>
+          <output id="log" class="log">Pick something the agent tries.</output>
+          <ul class="attempts" id="attempts" aria-label="Things the agent tries"></ul>
+        </figcaption>
+        <pre class="quick-start"><code><span class="prompt">$</span> cd ~/code/project-a
+<span class="prompt">$</span> clam              <span class="comment"># first run asks which tools and hosts to allow</span>
+<span class="prompt">$</span> clam check        <span class="comment"># test the walls</span>
+<span class="prompt">$</span> clam -- claude    <span class="comment"># run the agent inside</span></code></pre>
+      </figure>
+    </section>
+
+    <section id="use-cases" class="use-cases" aria-labelledby="use-cases-title">
+      <h2 id="use-cases-title">When to reach for it</h2>
+      <dl>
+        <div>
+          <dt>Let the agent work without approving every command</dt>
+          <dd>Turn off the agent's prompts and let it run. The worst it can do is limited to the project folder and the hosts you allowed.</dd>
+          <dd><code>clam -- claude --dangerously-skip-permissions</code></dd>
+        </div>
+        <div>
+          <dt>One clam per feature worktree</dt>
+          <dd>Start a worktree for each feature and give it its own clam. The agent commits to that branch only. Your main checkout, other branches, other worktrees and git hooks stay out of its reach.</dd>
+          <dd><code>git worktree add ../feature-x -b feature-x &amp;&amp; cd ../feature-x &amp;&amp; clam</code></dd>
+        </div>
+        <div>
+          <dt>Install a package you don't trust yet</dt>
+          <dd>A malicious install script finds no <code>~/.ssh</code>, no cloud credentials and no way to send anything to its own server.</dd>
+          <dd><code>clam -- npm install</code></dd>
+        </div>
+        <div>
+          <dt>Keep client projects apart</dt>
+          <dd>Each folder gets its own clam with its own tools, hosts, secrets and private home. An agent in one can't see the others.</dd>
+          <dd><code>clam ls</code></dd>
+        </div>
+        <div>
+          <dt>Find out what a tool connects to</dt>
+          <dd>Run it once in an audit session, read the list of hosts it reached, and allow only those.</dd>
+          <dd><code>clam --audit-network -- codex login</code></dd>
+        </div>
+        <div>
+          <dt>Give an agent GitHub, but only one repo</dt>
+          <dd>Put a fine-grained token in the clam's secrets. The agent never sees your own login.</dd>
+          <dd><code>clam env</code></dd>
+        </div>
+      </dl>
+    </section>
+
+    <section id="how-it-works" class="how" aria-labelledby="how-title">
+      <h2 id="how-title">How it works</h2>
+      <p>clam is one Swift program that uses only macOS frameworks. Here is what <code>clam -- claude</code> does.</p>
+      <ol>
+        <li>
+          <h3>Starts the proxy</h3>
+          <p>clam starts itself a second time as a proxy, under its own sandbox rules, on a free localhost port. It checks every host against your allowlist and logs the answer.</p>
+        </li>
+        <li>
+          <h3>Builds the walls</h3>
+          <p>It writes Seatbelt rules that deny everything by default, then adds your profiles, tools, folders and ports. <code>clam show</code> prints the result.</p>
+        </li>
+        <li>
+          <h3>Runs your command inside</h3>
+          <p>The command starts under <code>sandbox-exec</code> with a clean environment: a private <code>HOME</code> and <code>TMPDIR</code>, your tools on <code>PATH</code>, and all traffic sent to the proxy.</p>
+        </li>
+        <li>
+          <h3>Closes up</h3>
+          <p>When the command exits, the proxy stops. If the proxy dies first, the command is stopped too.</p>
+        </li>
+      </ol>
+      <p class="note">Seatbelt can't filter by host name, so the sandbox only lets programs reach the proxy's port. A program that ignores the proxy gets no network. HTTPS goes out on port 443 only, and only when the TLS server name matches the allowed host, so an allowed CDN can't be used to reach another site. If any step fails, clam stops with an error. It never runs a command unsandboxed.</p>
+    </section>
+
+    <section class="start" aria-labelledby="start-title">
+      <h2 id="start-title">Start in one folder</h2>
+      <p>Setup writes nothing until you confirm, and nothing is stored in the project. Settings live in <code>~/.clam</code>, out of the clam's reach. Profiles for <code>claude</code>, <code>github</code>, <code>npm</code>, <code>pypi</code>, <code>homebrew</code> and <code>dev-server</code> are built in, and you can write your own.</p>
+      <p>The walls stay the same whichever agent you run. Hooks folders, <code>.husky</code> included, can't be written from inside, and Claude Code runs with its telemetry off.</p>
+      <p>Run <code>clam check</code> again after every macOS update.</p>
+    </section>
+
+    <section id="limits" class="limits" aria-labelledby="limits-title">
+      <h2 id="limits-title">What a clam doesn't stop</h2>
+      <p>A sandbox is only as good as what you let into it. Keep these in mind.</p>
+      <ul>
+        <li>Secrets you pass in, and logins in the private home, can be read by any program in the clam and sent to an allowed host.</li>
+        <li>Allowed hosts like <code>github.com</code> accept any account, so treat each one as a place your code could go. Scope tokens narrowly.</li>
+        <li>Services on the local ports you open run outside the sandbox.</li>
+        <li>Files the agent changed and you later run outside the clam: npm scripts, Makefiles, <code>.envrc</code>, editor tasks.</li>
+        <li>Git hooks that run project code, like <code>lint-staged</code> or <code>npm test</code>, run what the agent wrote when you commit or push outside the clam.</li>
+        <li>Apple removing <code>sandbox-exec</code>, which is deprecated. clam would then refuse to start.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="bottom">
+    <span class="wordmark">clam</span>
+    <span>Version 0.6.0. Updates are signed and checked before they switch.</span>
+    <a href="https://github.com/frago12/clam">Source on GitHub</a>
+  </footer>
+
+  <script src="main.js"></script>
+</body>
+</html>

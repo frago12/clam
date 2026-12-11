@@ -1,0 +1,514 @@
+:root {
+  --abyss: #0B1C26;
+  --deep: #112836;
+  --ring: #2B4A5C;
+  --pearl: #ECE6DA;
+  --mist: #93A8B3;
+  --allow: #7FD1C1;
+  --deny: #E58FA0;
+  --nacre: linear-gradient(120deg, #CFE7E4, #E6D3EA 50%, #F3E3C8);
+
+  --sans: "Bricolage Grotesque", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --measure: 66ch;
+  --gutter: clamp(1.25rem, 5vw, 4rem);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(ellipse 80% 50% at 70% 0%, #163646 0%, transparent 70%),
+    var(--abyss);
+  color: var(--pearl);
+  font-family: var(--sans);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  font-optical-sizing: auto;
+}
+
+a {
+  color: inherit;
+  text-decoration-color: var(--ring);
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  text-decoration-color: var(--allow);
+}
+
+:focus-visible {
+  outline: 2px solid var(--allow);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+code,
+pre {
+  font-family: var(--mono);
+  font-size: 0.875em;
+}
+
+:not(pre) > code {
+  color: var(--allow);
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  margin: 0;
+}
+
+h2 {
+  font-size: clamp(1.75rem, 3.5vw, 2.5rem);
+  margin-bottom: 1rem;
+}
+
+h3 {
+  font-size: 1.25rem;
+  margin-bottom: 0.4rem;
+}
+
+p {
+  margin: 0 0 1rem;
+  max-width: var(--measure);
+}
+
+.wordmark {
+  font-weight: 700;
+  font-size: 1.5rem;
+  letter-spacing: -0.04em;
+  text-decoration: none;
+  background: var(--nacre);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 1.5rem var(--gutter);
+}
+
+.top nav {
+  display: flex;
+  gap: 1.5rem;
+  font-size: 0.9375rem;
+  color: var(--mist);
+}
+
+.top nav a {
+  text-decoration: none;
+}
+
+.top nav a:hover {
+  color: var(--pearl);
+}
+
+main > section {
+  padding: clamp(3.5rem, 9vw, 7rem) var(--gutter);
+}
+
+main > section + section {
+  border-top: 1px solid var(--deep);
+}
+
+/* Hero */
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: clamp(2rem, 5vw, 5rem);
+  align-items: center;
+}
+
+.hero h1 {
+  font-size: clamp(2.75rem, 6vw, 5.5rem);
+  font-weight: 400;
+  letter-spacing: -0.045em;
+  line-height: 0.95;
+  max-width: 11ch;
+  margin-bottom: 2rem;
+}
+
+.lede {
+  font-size: clamp(1.125rem, 1.8vw, 1.3rem);
+  color: var(--mist);
+  max-width: 52ch;
+}
+
+.install {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 100%;
+  width: fit-content;
+  margin: 2.5rem 0 1rem;
+  padding: 0.5rem 0.5rem 0.5rem 1.25rem;
+  background: var(--deep);
+  border-radius: 999px;
+}
+
+.install code {
+  color: var(--pearl);
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.copy {
+  flex: none;
+  font: 500 0.875rem var(--sans);
+  color: var(--abyss);
+  background: var(--pearl);
+  border: 0;
+  border-radius: 999px;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+}
+
+.copy:hover {
+  background: var(--allow);
+}
+
+.needs {
+  font-size: 0.9375rem;
+  color: var(--mist);
+}
+
+/* Interactive wall map */
+
+.attempts {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.attempts button {
+  font: 400 0.875rem var(--sans);
+  color: var(--mist);
+  background: none;
+  border: 1px solid var(--ring);
+  border-radius: 999px;
+  padding: 0.3rem 0.8rem;
+  cursor: pointer;
+}
+
+.attempts button:hover {
+  color: var(--pearl);
+  border-color: var(--mist);
+}
+
+.attempts button[aria-pressed="true"] {
+  color: var(--pearl);
+}
+
+.attempts button[data-verdict="allowed"][aria-pressed="true"] {
+  border-color: var(--allow);
+}
+
+.attempts button[data-verdict="denied"][aria-pressed="true"] {
+  border-color: var(--deny);
+}
+
+.map {
+  margin: 0;
+}
+
+.map svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.rings ellipse {
+  fill: none;
+  stroke: var(--ring);
+  stroke-width: 1.2;
+  transition: stroke 0.25s;
+}
+
+.rings ellipse:first-child {
+  fill: rgba(17, 40, 54, 0.6);
+}
+
+.rings.hit ellipse {
+  stroke: var(--deny);
+}
+
+.node text {
+  font-family: var(--mono);
+  font-size: 13px;
+  fill: var(--pearl);
+  paint-order: stroke;
+  stroke: var(--abyss);
+  stroke-width: 6px;
+  stroke-linejoin: round;
+}
+
+.node .dot {
+  fill: var(--abyss);
+  stroke: var(--mist);
+  stroke-width: 1.5;
+  transition: fill 0.25s, stroke 0.25s;
+}
+
+.node.inside .dot {
+  stroke: var(--allow);
+}
+
+.node.outside text {
+  fill: var(--mist);
+}
+
+.node.walled .dot {
+  stroke-dasharray: 3 3;
+}
+
+.node.agent .dot {
+  fill: var(--pearl);
+  stroke: none;
+}
+
+.node.agent text {
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.node.proxy .dot {
+  fill: var(--deep);
+  stroke: var(--pearl);
+}
+
+.node.reached-allowed .dot {
+  fill: var(--allow);
+  stroke: var(--allow);
+}
+
+.node.reached-denied .dot {
+  stroke: var(--deny);
+}
+
+.pulse {
+  fill: var(--pearl);
+  opacity: 0;
+}
+
+.pulse.allowed {
+  fill: var(--allow);
+}
+
+.pulse.denied {
+  fill: var(--deny);
+}
+
+.log {
+  display: block;
+  margin-top: 0.5rem;
+  font-family: var(--mono);
+  font-size: 0.875rem;
+  color: var(--mist);
+  min-height: 1.5em;
+}
+
+.log .allowed {
+  color: var(--allow);
+}
+
+.log .denied {
+  color: var(--deny);
+}
+
+/* Use cases */
+
+.use-cases dl {
+  margin: 2rem 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 2.5rem clamp(2rem, 4vw, 3.5rem);
+}
+
+.use-cases dt {
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.25;
+  margin-bottom: 0.6rem;
+}
+
+.use-cases dd {
+  margin: 0 0 0.75rem;
+  color: var(--mist);
+  max-width: 40ch;
+}
+
+.use-cases dd:last-child code {
+  color: var(--pearl);
+}
+
+/* How it works */
+
+.how ol {
+  list-style: none;
+  counter-reset: step;
+  padding: 0;
+  margin: 2.5rem 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 2rem;
+}
+
+.how li {
+  counter-increment: step;
+  position: relative;
+  padding-top: 3.25rem;
+}
+
+.how li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--ring);
+  border-radius: 50%;
+  font-size: 0.9375rem;
+  color: var(--mist);
+}
+
+.how li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 1.125rem;
+  left: 2.75rem;
+  right: -1.5rem;
+  border-top: 1px solid var(--ring);
+}
+
+.how li p {
+  color: var(--mist);
+}
+
+.note {
+  border-left: 2px solid var(--allow);
+  padding-left: 1.25rem;
+}
+
+/* Start */
+
+.quick-start {
+  margin: 1.5rem 0 0;
+  padding: 1.5rem 1.75rem;
+  background: var(--deep);
+  border-radius: 14px;
+  overflow-x: auto;
+  line-height: 1.8;
+  width: 100%;
+  max-width: 100%;
+}
+
+.prompt,
+.comment {
+  color: var(--mist);
+}
+
+.start p {
+  color: var(--mist);
+}
+
+.start h2 + p {
+  margin-top: 1.5rem;
+}
+
+/* Limits */
+
+.limits > p {
+  color: var(--mist);
+}
+
+.limits ul {
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  max-width: var(--measure);
+}
+
+.limits li {
+  padding: 0.9rem 0 0.9rem 1.75rem;
+  border-bottom: 1px solid var(--deep);
+  position: relative;
+}
+
+.limits li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 1.45rem;
+  width: 0.6rem;
+  height: 0.6rem;
+  border: 1.5px solid var(--deny);
+  border-radius: 50%;
+}
+
+/* Footer */
+
+.bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1rem 2rem;
+  padding: 2.5rem var(--gutter) 3rem;
+  border-top: 1px solid var(--deep);
+  color: var(--mist);
+  font-size: 0.9375rem;
+}
+
+.bottom a {
+  margin-left: auto;
+}
+
+@media (max-width: 52rem) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .how li:not(:last-child)::after {
+    display: none;
+  }
+
+  .top nav a:not(:last-child) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  * {
+    transition: none !important;
+  }
+}
