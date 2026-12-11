@@ -26,7 +26,11 @@ public struct ClamConfig: Codable, Equatable, Sendable {
     public var folders: Folders
     public var tools: [String: String]
     public var network: Network
+    /// Set when the folder is a linked worktree: the main repo, the worktree's folder under its `.git/worktrees`,
+    /// and the branch checked out at setup, the only branch the clam may move.
     public var mainRepository: String?
+    public var worktree: String?
+    public var branch: String?
 
     public init(
         folder: String,
@@ -35,6 +39,8 @@ public struct ClamConfig: Codable, Equatable, Sendable {
         tools: [String: String],
         network: Network,
         mainRepository: String?,
+        worktree: String?,
+        branch: String?,
     ) {
         self.folder = folder
         self.profiles = profiles
@@ -42,6 +48,8 @@ public struct ClamConfig: Codable, Equatable, Sendable {
         self.tools = tools
         self.network = network
         self.mainRepository = mainRepository
+        self.worktree = worktree
+        self.branch = branch
     }
 
     /// The `tools` paths, with `~` expanded.

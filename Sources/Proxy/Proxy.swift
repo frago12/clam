@@ -43,7 +43,7 @@ struct ProxyConnection {
         do {
             let (head, rest) = try await readHead()
             let request = try ProxyRequest(head: head)
-            let decision = ProxyDecision.decide(host: request.host, port: request.port, launch: launch)
+            let decision = ProxyDecision.decide(host: request.host, port: request.port, tunnel: request.isTunnel, launch: launch)
             guard decision.allowed else {
                 return try await refuse(request, reason: decision.reason)
             }
@@ -51,19 +51,23 @@ struct ProxyConnection {
             guard !addresses.isEmpty else {
                 return try await refuse(request, reason: "resolves only to local or private addresses")
             }
+            let firstData: Data
+            if let forwardedHead = request.forwardedHead {
+                firstData = forwardedHead + rest
+            } else {
+                try await client.send(Data("HTTP/1.1 200 Connection Established\r\n\r\n".utf8))
+                firstData = try await readClientHello(startingWith: rest)
+                // Another name here would reach another site on the same servers, such as a CDN.
+                guard TLSClientHello.serverName(in: firstData) == .found(request.host) else {
+                    return try record(request, allowed: false, reason: "the TLS server name isn't \(request.host)")
+                }
+            }
             try record(request, allowed: true, reason: decision.reason)
             if launch.mode == .audit {
                 try AuditFile(at: launch.audit).record(request.host)
             }
             let upstream = try await Resolver.connect(to: addresses, port: request.port)
-            if let forwardedHead = request.forwardedHead {
-                try await upstream.send(forwardedHead + rest)
-            } else {
-                try await client.send(Data("HTTP/1.1 200 Connection Established\r\n\r\n".utf8))
-                if !rest.isEmpty {
-                    try await upstream.send(rest)
-                }
-            }
+            try await upstream.send(firstData)
             try await relay(to: upstream)
         } catch {
             return
@@ -97,6 +101,19 @@ struct ProxyConnection {
         throw ProxyRequestError.badHead
     }
 
+    /// The data a tunnel starts with, up to the end of the first TLS record, or less if the client stops sending.
+    func readClientHello(startingWith rest: Data) async throws -> Data {
+        var buffer = Data(rest)
+        while TLSClientHello.serverName(in: buffer) == .incomplete, buffer.count < Self.headLimit {
+            let message = try await client.receive(atMost: Self.headLimit)
+            buffer += message.content
+            if message.metadata.endOfStream {
+                break
+            }
+        }
+        return buffer
+    }
+
     func relay(to upstream: NetworkConnection<TCP>) async throws {
         try await withThrowingTaskGroup { group in
             group.addTask { try await pump(from: client, to: upstream) }
@@ -128,6 +145,8 @@ struct ProxyRequest {
     /// Nil for a tunnel. For plain HTTP: the head to send to the server, with a path-only target and `Connection: close`,
     /// so every request on a connection is checked.
     let forwardedHead: Data?
+
+    var isTunnel: Bool { forwardedHead == nil }
 }
 
 extension ProxyRequest {
@@ -153,15 +172,15 @@ extension ProxyRequest {
         }
         let headers = lines.dropFirst().filter { line in
             let name = line.split(separator: ":").first.map { $0.lowercased() }
-            return !line.isEmpty && !["connection", "proxy-connection", "proxy-authorization", "keep-alive"].contains(name)
+            return !line.isEmpty && !["host", "connection", "proxy-connection", "proxy-authorization", "keep-alive"].contains(name)
         }
+        let host = authority.lowercased()
+        let port = try Self.port(url.port ?? 80)
+        // The Host header is the checked host, so a shared server can't be asked for another site.
+        let hostHeader = "Host: " + (port == 80 ? host : "\(host):\(port)")
         let requestLine = "\(method) \(path) \(parts[2])"
-        let forwarded = ([requestLine] + headers + ["Connection: close", "", ""]).joined(separator: "\r\n")
-        self.init(
-            host: authority.lowercased(),
-            port: try Self.port(url.port ?? 80),
-            forwardedHead: Data(forwarded.utf8),
-        )
+        let forwarded = ([requestLine, hostHeader] + headers + ["Connection: close", "", ""]).joined(separator: "\r\n")
+        self.init(host: host, port: port, forwardedHead: Data(forwarded.utf8))
     }
 
     static func hostAndPort(_ authority: String) throws -> (String, Int) {
@@ -185,17 +204,21 @@ struct ProxyDecision {
     let allowed: Bool
     let reason: String
 
-    static func decide(host: String, port: Int, launch: ProxyLaunch) -> ProxyDecision {
+    /// Tunnels go to port 443 only, where the TLS server name is checked; plain HTTP goes to port 80 only.
+    static func decide(host: String, port: Int, tunnel: Bool, launch: ProxyLaunch) -> ProxyDecision {
         guard HostPattern.isHostName(host) else {
             return ProxyDecision(allowed: false, reason: "not a host name")
+        }
+        guard port == (tunnel ? 443 : 80) else {
+            return ProxyDecision(allowed: false, reason: tunnel ? "tunnels go to port 443 only" : "plain HTTP goes to port 80 only")
         }
         if launch.allow.contains(where: { $0.matches(host) }) {
             return ProxyDecision(allowed: true, reason: "allowlist")
         }
         if launch.mode == .audit {
-            return port == 443
+            return tunnel
                 ? ProxyDecision(allowed: true, reason: "audit")
-                : ProxyDecision(allowed: false, reason: "audit allows port 443 only")
+                : ProxyDecision(allowed: false, reason: "audit allows HTTPS only")
         }
         return ProxyDecision(allowed: false, reason: "not on the allowlist")
     }

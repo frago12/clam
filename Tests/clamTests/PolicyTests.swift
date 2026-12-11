@@ -8,14 +8,23 @@ struct PolicyTests {
     let home = URL(filePath: "/Users/me")
     let root = URL(filePath: "/Users/me/.clam")
 
-    func resolve(write: [String] = [], read: [String] = [], profiles: [Profile] = [], ports: [Int] = []) throws -> ClamPolicy {
+    func resolve(
+        write: [String] = [],
+        read: [String] = [],
+        profiles: [Profile] = [],
+        ports: [Int] = [],
+        worktree: String? = "a",
+        branch: String? = "feature/a",
+    ) throws -> ClamPolicy {
         try ClamPolicy.resolve(
             config: ClamConfig(
                 folder: "~/code/a", profiles: [], folders: .init(write: write, read: read), tools: [:],
                 network: .init(domains: ["b.com", "a.com"], ports: ports), mainRepository: "~/code/main",
+                worktree: worktree, branch: branch,
             ),
             profiles: profiles,
             toolPaths: [URL(filePath: "/opt/homebrew/Cellar/node/26")],
+            hookFolders: [],
             home: root.appending(path: "state/a-1/home"),
             bin: root.appending(path: "state/a-1/bin"),
             userHome: home,
@@ -28,11 +37,13 @@ struct PolicyTests {
             write: ["~/shared"],
             profiles: [Profile(description: "", read: ["/opt/homebrew/lib"], path: ["/opt/homebrew/bin"], domains: ["a.com", "c.com"], ports: [3000])],
         )
-        #expect(policy.writable.map { $0.path() } == [
-            "/Users/me/code/a", "/Users/me/code/main/.git", "/Users/me/shared", "/Users/me/.clam/state/a-1/home",
-        ])
+        let mainGit = "/Users/me/code/main/.git/"
+        #expect(policy.writable.map { $0.path() } == ["/Users/me/code/a"] + [
+            "objects", "logs", "refs/remotes", "refs/tags", "refs/stash", "refs/stash.lock", "packed-refs.lock", "worktrees/a",
+            "refs/heads/feature/a", "refs/heads/feature/a.lock",
+        ].map { mainGit + $0 } + ["/Users/me/shared", "/Users/me/.clam/state/a-1/home"])
         #expect(policy.readable.map { $0.path() } == [
-            "/opt/homebrew/lib", "/opt/homebrew/Cellar/node/26", "/Users/me/.clam/state/a-1/bin",
+            "/opt/homebrew/lib", "/Users/me/code/main/.git", "/opt/homebrew/Cellar/node/26", "/Users/me/.clam/state/a-1/bin",
         ])
         #expect(policy.domains == ["a.com", "b.com", "c.com"])
         #expect(policy.ports == [3000])
@@ -63,6 +74,19 @@ struct PolicyTests {
         } catch {
             Issue.record(error)
         }
+    }
+
+    @Test func needsTheWorktreeOfAMainRepo() {
+        #expect(throws: PolicyError.self) { try resolve(worktree: nil, branch: nil) }
+    }
+
+    @Test(arguments: ["../../packed-refs", "a//b", "", "a/./b"])
+    func refusesBranchesThatLeaveRefsHeads(branch: String) {
+        #expect(throws: PolicyError.self) { try resolve(branch: branch) }
+    }
+
+    @Test func opensNoBranchForADetachedHead() throws {
+        #expect(try !resolve(branch: nil).writable.contains { $0.path().contains("refs/heads") })
     }
 
     @Test func refusesBadPorts() {

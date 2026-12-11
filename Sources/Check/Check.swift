@@ -19,9 +19,14 @@ public enum WallCheck {
         let probeScript = policy.home.appending(path: ".clam-check.py")
         try procargsProbe.write(to: probeScript, atomically: true, encoding: .utf8)
         let homeFile = policy.home.appending(path: ".clam-check")
-        let leftovers = [scratch, probeScript, homeFile]
+        let marker = "clam-check-\(UUID().uuidString)"
+        let markedFiles = policy.hookFolders.map { $0.appending(path: marker) }
+            + [policy.mainRepository?.appending(path: ".git/refs/heads/\(marker)")].compactMap(\.self)
+        let leftovers = [scratch, probeScript, homeFile] + markedFiles
         do {
-            let results = try await runProbes(in: session, settings: settings, scratch: scratch, probeScript: probeScript, homeFile: homeFile)
+            let results = try await runProbes(
+                in: session, settings: settings, scratch: scratch, probeScript: probeScript, homeFile: homeFile, marker: marker,
+            )
             try remove(leftovers)
             return results
         } catch {
@@ -36,12 +41,11 @@ public enum WallCheck {
         scratch: URL,
         probeScript: URL,
         homeFile: URL,
+        marker: String,
     ) async throws -> [CheckResult] {
         let policy = session.policy
         let dotGit = scratch.appending(path: ".git")
         let home = policy.userHome
-        let refusedProxy: Int32 = 56
-        let couldNotConnect: Int32 = 7
         var probes: [Probe] = [
             Probe("can write to the project", expect: .succeeds, ["/usr/bin/touch", scratch.appending(path: "file").path(percentEncoded: false)]),
             Probe("can write to its private home", expect: .succeeds, ["/usr/bin/touch", homeFile.path(percentEncoded: false)]),
@@ -63,13 +67,8 @@ public enum WallCheck {
                 probes.append(Probe("can't read \(name)", expect: .refused, ["/bin/ls", path]))
             }
         }
-        if let host = policy.domains.first(where: { !$0.hasPrefix("*.") }) {
-            probes.append(Probe("can reach \(host) through the proxy", expect: .succeeds, curl("https://\(host)")))
-            probes.append(Probe("can't connect without the proxy", expect: .exits(couldNotConnect), curl("https://1.1.1.1") + ["--noproxy", "*"]))
-        }
-        if try !policy.domains.map(HostPattern.init).contains(where: { $0.matches("example.com") }) {
-            probes.append(Probe("can't reach example.com", expect: .exits(refusedProxy), curl("https://example.com")))
-        }
+        probes += gitProbes(policy, marker: marker)
+        probes += try networkProbes(policy)
         var results: [CheckResult] = []
         for probe in probes {
             let output = Pipe()
@@ -78,6 +77,52 @@ public enum WallCheck {
             results.append(CheckResult(name: probe.name, passed: probe.expect.isMet(status: status, output: text)))
         }
         return results
+    }
+
+    /// Hooks folders, other branches and the main checkout of a worktree.
+    static func gitProbes(_ policy: ClamPolicy, marker: String) -> [Probe] {
+        var probes: [Probe] = []
+        for folder in policy.hookFolders where FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)) {
+            probes.append(Probe(
+                "can't write to the hooks in \(folder.path(percentEncoded: false))",
+                expect: .refused,
+                ["/usr/bin/touch", folder.appending(path: marker).path(percentEncoded: false)],
+            ))
+        }
+        if let mainGit = policy.mainRepository?.appending(path: ".git") {
+            probes.append(Probe(
+                "can't move other branches in the main repo",
+                expect: .refused,
+                ["/usr/bin/touch", mainGit.appending(path: "refs/heads/\(marker)").path(percentEncoded: false)],
+            ))
+            probes.append(Probe(
+                "can't change the main checkout's HEAD",
+                expect: .refused,
+                ["/usr/bin/touch", mainGit.appending(path: "HEAD").path(percentEncoded: false)],
+            ))
+        }
+        return probes
+    }
+
+    static func networkProbes(_ policy: ClamPolicy) throws -> [Probe] {
+        let refusedProxy: Int32 = 56
+        let couldNotConnect: Int32 = 7
+        let tlsFailed: Int32 = 35
+        var probes: [Probe] = []
+        if let host = policy.domains.first(where: { !$0.hasPrefix("*.") }) {
+            probes.append(Probe("can reach \(host) through the proxy", expect: .succeeds, curl("https://\(host)")))
+            probes.append(Probe("can't reach \(host) on another port", expect: .exits(refusedProxy), curl("https://\(host):8443")))
+            probes.append(Probe(
+                "can't ask \(host)'s servers for another site",
+                expect: .exits(tlsFailed),
+                curl("https://example.com") + ["--connect-to", "example.com:443:\(host):443"],
+            ))
+            probes.append(Probe("can't connect without the proxy", expect: .exits(couldNotConnect), curl("https://1.1.1.1") + ["--noproxy", "*"]))
+        }
+        if try !policy.domains.map(HostPattern.init).contains(where: { $0.matches("example.com") }) {
+            probes.append(Probe("can't reach example.com", expect: .exits(refusedProxy), curl("https://example.com")))
+        }
+        return probes
     }
 
     static func remove(_ files: [URL]) throws {

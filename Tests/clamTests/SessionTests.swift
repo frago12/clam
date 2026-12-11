@@ -11,9 +11,9 @@ struct SessionTests {
         let policy = try ClamPolicy.resolve(
             config: ClamConfig(
                 folder: "/work/a", profiles: [], folders: .init(write: [], read: []), tools: [:],
-                network: .init(domains: [], ports: []), mainRepository: nil,
+                network: .init(domains: [], ports: []), mainRepository: nil, worktree: nil, branch: nil,
             ),
-            profiles: [], toolPaths: [], home: URL(filePath: "/c/state/a/home"), bin: URL(filePath: "/c/state/a/bin"),
+            profiles: [], toolPaths: [], hookFolders: [], home: URL(filePath: "/c/state/a/home"), bin: URL(filePath: "/c/state/a/bin"),
             userHome: URL(filePath: "/Users/me"), clamRoot: URL(filePath: "/c"),
         )
         return ClamSession(
@@ -43,5 +43,6 @@ struct SessionTests {
         #expect(environment["CLAM"] == "a audit")
         #expect(environment["PATH"] == "/c/state/a/bin:/usr/bin:/bin:/usr/sbin:/sbin")
         #expect(environment["SSH_AUTH_SOCK"] == nil)
+        #expect(environment["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] == "1")
     }
 }

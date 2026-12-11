@@ -24,14 +24,16 @@ public struct SetupPlan: Sendable {
         let found = Self.programs(tools).mapValues { HomePath.abbreviate($0, home: userHome) }
         let fromHomebrew = found.values.contains { $0.hasPrefix("/opt/homebrew/") }
         let profiles = profileNames + (fromHomebrew && !profileNames.contains("homebrew") ? ["homebrew"] : [])
-        let mainRepository = try GitWorktree.mainRepository(of: folder)
+        let worktree = try GitWorktree.find(in: folder)
         let config = ClamConfig(
             folder: HomePath.abbreviate(folder, home: userHome),
             profiles: profiles,
             folders: current.map(\.folders) ?? ClamConfig.Folders(write: [], read: []),
             tools: found,
             network: current.map(\.network) ?? ClamConfig.Network(domains: [], ports: []),
-            mainRepository: mainRepository.map { HomePath.abbreviate($0, home: userHome) },
+            mainRepository: worktree.map { HomePath.abbreviate($0.mainRepository, home: userHome) },
+            worktree: worktree?.name,
+            branch: worktree?.branch,
         )
         return SetupPlan(folder: folder, tools: tools, config: config)
     }

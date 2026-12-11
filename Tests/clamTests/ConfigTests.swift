@@ -31,6 +31,8 @@ struct ConfigTests {
             tools: ["node": "/opt/homebrew/bin/node"],
             network: .init(domains: [], ports: [3000]),
             mainRepository: "~/code/main",
+            worktree: "a",
+            branch: "feature/a",
         )
         try config.write(to: file)
         #expect(try ClamConfig.read(from: file) == config)

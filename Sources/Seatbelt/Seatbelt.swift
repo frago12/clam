@@ -49,6 +49,9 @@ public struct SeatbeltRules: Sendable {
         for repository in policy.repositories {
             rules += try gitDenies(below: repository)
         }
+        for folder in policy.hookFolders {
+            rules += try hookDenies(folder, writable: policy.writable)
+        }
         rules.append("""
             (deny file-read-data file-read-xattr file-write*
               (require-all (subpath \(try string(policy.clamRoot)))
@@ -107,19 +110,37 @@ public struct SeatbeltRules: Sendable {
         ]
     }
 
+    /// A hooks folder outside `.git`, such as `.husky`, and each folder above it inside the clam's folders,
+    /// so it can't be moved aside and replaced.
+    static func hookDenies(_ folder: URL, writable: [URL]) throws -> [String] {
+        let roots = writable.map(realPath)
+        var rules = ["(deny file-write* (subpath \(try string(folder))))"]
+        var parent = (realPath(folder) as NSString).deletingLastPathComponent
+        while roots.contains(where: { parent.hasPrefix($0 + "/") }) {
+            rules.append("(deny file-write* (literal \(try string(parent))))")
+            parent = (parent as NSString).deletingLastPathComponent
+        }
+        return rules
+    }
+
     static func string(_ url: URL) throws -> String {
         try string(realPath(url))
     }
 
     /// Seatbelt matches the path a write lands on after links are followed, such as `/private/tmp` for `/tmp`.
-    /// A path that doesn't exist yet is kept as written.
+    /// For a path that doesn't exist yet, such as a lock file, the links in the part that exists are followed.
     static func realPath(_ url: URL) -> String {
-        let path = url.path(percentEncoded: false)
-        guard let resolved = unsafe realpath(path, nil) else {
+        let written = url.standardizedFileURL.path(percentEncoded: false)
+        let path = written.count > 1 && written.hasSuffix("/") ? String(written.dropLast()) : written
+        if let resolved = unsafe realpath(path, nil) {
+            defer { unsafe free(resolved) }
+            return unsafe String(cString: resolved)
+        }
+        let parent = url.standardizedFileURL.deletingLastPathComponent()
+        guard parent.path(percentEncoded: false) != "/" else {
             return path
         }
-        defer { unsafe free(resolved) }
-        return unsafe String(cString: resolved)
+        return realPath(parent) + "/" + url.lastPathComponent
     }
 
     static func string(_ text: String) throws -> String {

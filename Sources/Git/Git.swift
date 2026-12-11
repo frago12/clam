@@ -10,9 +10,15 @@ public enum GitError: Error, CustomStringConvertible {
     }
 }
 
-public enum GitWorktree {
-    /// The main repo when the project is a linked worktree: its `.git` is a file naming `<main>/.git/worktrees/<name>`.
-    public static func mainRepository(of project: URL) throws -> URL? {
+/// A linked worktree: its `.git` is a file naming `<main>/.git/worktrees/<name>`.
+public struct GitWorktree: Equatable, Sendable {
+    public let mainRepository: URL
+    /// The worktree's folder under `<main>/.git/worktrees`.
+    public let name: String
+    /// The branch checked out in it, nil when its HEAD is detached.
+    public let branch: String?
+
+    public static func find(in project: URL) throws -> GitWorktree? {
         let dotGit = project.appending(path: ".git")
         guard FileManager.default.fileExists(atPath: dotGit.path(percentEncoded: false)),
               try dotGit.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == false
@@ -24,13 +30,47 @@ public enum GitWorktree {
         guard let line = text.split(separator: "\n").first(where: { $0.hasPrefix(prefix) }) else {
             throw GitError.unreadableGitFile(dotGit)
         }
-        let gitDir = URL(filePath: String(line.dropFirst(prefix.count)), relativeTo: project).standardizedFileURL
+        let projectFolder = URL(filePath: project.path(percentEncoded: false), directoryHint: .isDirectory)
+        let gitDir = URL(filePath: String(line.dropFirst(prefix.count)), relativeTo: projectFolder).standardizedFileURL
         let worktrees = gitDir.deletingLastPathComponent()
         let mainGitDir = worktrees.deletingLastPathComponent()
         guard worktrees.lastPathComponent == "worktrees", mainGitDir.lastPathComponent == ".git" else {
             return nil
         }
-        return mainGitDir.deletingLastPathComponent()
+        return GitWorktree(
+            mainRepository: mainGitDir.deletingLastPathComponent(),
+            name: gitDir.lastPathComponent,
+            branch: try branch(in: gitDir),
+        )
+    }
+
+    static func branch(in gitDir: URL) throws -> String? {
+        let head = try String(contentsOf: gitDir.appending(path: "HEAD"), encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let prefix = "ref: refs/heads/"
+        return head.hasPrefix(prefix) ? String(head.dropFirst(prefix.count)) : nil
+    }
+}
+
+public enum GitHooks {
+    /// The folder whose hooks git runs for the repo at `folder`, as git itself works it out: `core.hooksPath` or `.git/hooks`.
+    /// Husky 9 sets `core.hooksPath` to `.husky/_`, whose scripts run the hooks in `.husky`, so that case returns `.husky`.
+    /// Nil when `folder` isn't in a git repo.
+    public static func folder(of folder: URL) throws -> URL? {
+        let git = Process()
+        git.executableURL = URL(filePath: "/usr/bin/git")
+        git.arguments = ["-C", folder.path(percentEncoded: false), "rev-parse", "--path-format=absolute", "--git-path", "hooks"]
+        let output = Pipe()
+        git.standardOutput = output
+        git.standardError = FileHandle.nullDevice
+        try git.run()
+        let data = try output.fileHandleForReading.readToEnd()
+        git.waitUntilExit()
+        guard git.terminationStatus == 0, let data else {
+            return nil
+        }
+        let hooks = URL(filePath: String(decoding: data, as: UTF8.self).trimmingCharacters(in: .newlines)).standardizedFileURL
+        return hooks.lastPathComponent == "_" ? hooks.deletingLastPathComponent() : hooks
     }
 }
 

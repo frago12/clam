@@ -11,7 +11,7 @@ struct SetupTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let current = ClamConfig(
             folder: folder.path(), profiles: ["npm"], folders: .init(write: ["~/shared"], read: []), tools: [:],
-            network: .init(domains: ["api.openai.com"], ports: [5432]), mainRepository: nil,
+            network: .init(domains: ["api.openai.com"], ports: [5432]), mainRepository: nil, worktree: nil, branch: nil,
         )
         let plan = try SetupPlan.make(
             folder: folder, toolNames: ["git", "no-such-tool"], profileNames: ["github"], keeping: current,

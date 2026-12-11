@@ -1,6 +1,7 @@
 import Check
 import Config
 import Foundation
+import Git
 import Policy
 import Profiles
 import Proxy
@@ -199,6 +200,7 @@ struct Commands {
             config: config,
             profiles: catalog.named(config.profiles),
             toolPaths: tools.values.sorted { $0.path() < $1.path() }.flatMap(ToolFiles.readPaths),
+            hookFolders: try ([config.folder] + config.folders.write).compactMap { try GitHooks.folder(of: HomePath.expand($0, home: userHome)) },
             home: clam.home,
             bin: clam.bin,
             userHome: userHome,

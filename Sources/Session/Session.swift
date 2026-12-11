@@ -88,6 +88,7 @@ public struct ClamSession: Sendable {
             "CLAUDE_CODE_TMPDIR": tmp,
             "xcrun_db": tmp + "/xcrun_db",
             "NODE_USE_ENV_PROXY": "1",
+            "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
             "CLAM": network == .audit ? "\(name) audit" : name,
         ]
         for name in ["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "https_proxy", "http_proxy", "all_proxy"] {

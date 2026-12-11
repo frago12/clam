@@ -67,8 +67,10 @@ extension Commands {
             }
         }
         if let main = plan.config.mainRepository {
-            terminal.say("\nThis folder is a git worktree. The clam can also write to the main repo's .git:")
-            terminal.say("  \(main)/.git (except its hooks and config)")
+            let branch = plan.config.branch.map { "the branch \($0)" } ?? "no branch (HEAD is detached)"
+            terminal.say("\nThis folder is a git worktree of \(main). In its .git the clam can write")
+            terminal.say("  objects, tags, remote branches, the stash, this worktree's own state and \(branch).")
+            terminal.say("  Other branches, other worktrees, hooks and config stay out of reach.")
         }
         terminal.say("""
 

@@ -59,7 +59,7 @@ Each clam lives under `~/.clam/state/<name>/`, out of the clam's own reach:
 
 ```text
 ~/.clam/
-  current -> versions/0.4.1
+  current -> versions/0.6.0
   profiles/*.json             your own profiles, shared by every clam
   state/project-a-3f2a1c/
     clam.json                 this clam's settings
@@ -127,6 +127,8 @@ clam audit save
 - Turn off the agent's own sandbox (e.g. Claude Code's `/sandbox`); macOS won't nest them.
 - SSH remotes don't work; use HTTPS with a token.
 - `git clone`, `git init`, `git config`, `git remote add` and `git push -u` write `.git/config`, so run them outside the clam.
+- In a git worktree, the clam may move only the branch checked out at setup. Create branches and switch outside the clam, then run `clam setup` again. The main checkout, other branches and other worktrees stay read-only.
+- The folder git runs hooks from is read-only inside the clam, `core.hooksPath` included (all of `.husky/` for Husky). A hook that runs project code, such as `lint-staged` or `npm test`, still runs what the agent wrote when you commit or push outside the clam.
 - macOS tools (`zsh`, `curl`, `git`, `python3`, …) are always available. Installs made inside the clam go to its private home.
 
 ## How it works
@@ -135,10 +137,10 @@ clam audit save
 
 1. Starts itself a second time as the proxy (`clam __proxy`), under its own Seatbelt rules, on a free localhost port. The proxy checks each host against the allowlist and logs to `proxy.log`.
 2. Builds Seatbelt rules from `base.sb` (deny by default), the profiles, the tools' read paths, the folders and the ports. `clam show` prints them.
-3. Runs the command under `sandbox-exec` with a clean environment: `HOME` and `TMPDIR` in the private home, `PATH` with the clam's `bin/`, `HTTPS_PROXY` pointing at the proxy, `NODE_USE_ENV_PROXY=1`, and the variables in `env`.
+3. Runs the command under `sandbox-exec` with a clean environment: `HOME` and `TMPDIR` in the private home, `PATH` with the clam's `bin/`, `HTTPS_PROXY` pointing at the proxy, `NODE_USE_ENV_PROXY=1`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` (no telemetry), and the variables in `env`.
 4. Stops the proxy when the command exits, and stops the command if the proxy dies.
 
-Seatbelt can't filter by host name, so the sandbox only lets programs reach the proxy's port. A program that ignores the proxy gets no network. If any sandbox step fails, `clam` stops with an error; it never runs a command unsandboxed.
+Seatbelt can't filter by host name, so the sandbox only lets programs reach the proxy's port. A program that ignores the proxy gets no network. The proxy lets HTTPS through on port 443 only, and only when the name in the TLS hello is the host it checked; plain HTTP goes to port 80 only, with the checked host as its `Host` header. If any sandbox step fails, `clam` stops with an error; it never runs a command unsandboxed.
 
 ## Limits
 

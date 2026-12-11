@@ -11,6 +11,10 @@ struct SeatbeltTests {
         #expect(rules[0].contains(#"^\/work\/a\+b \(1\)/(.*/)?\.git/"#))
     }
 
+    @Test func followsLinksAboveAPathThatDoesNotExistYet() {
+        #expect(SeatbeltRules.realPath(URL(filePath: "/tmp/clam-\(UUID())/a.lock")).hasPrefix("/private/tmp/clam-"))
+    }
+
     @Test func refusesQuotesInPaths() {
         #expect(throws: SeatbeltError.self) { try SeatbeltRules.string(URL(filePath: "/work/a\"b")) }
     }
@@ -36,9 +40,9 @@ struct SeatbeltTests {
         let policy = try ClamPolicy.resolve(
             config: ClamConfig(
                 folder: project.path(), profiles: [], folders: .init(write: [], read: []), tools: [:],
-                network: .init(domains: [], ports: []), mainRepository: nil,
+                network: .init(domains: [], ports: []), mainRepository: nil, worktree: nil, branch: nil,
             ),
-            profiles: [], toolPaths: [link, installed], home: home, bin: bin, userHome: URL(filePath: "/Users/nobody"), clamRoot: clamRoot,
+            profiles: [], toolPaths: [link, installed], hookFolders: [], home: home, bin: bin, userHome: URL(filePath: "/Users/nobody"), clamRoot: clamRoot,
         )
         let shared = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Sources/clam/share/base.sb")
         let rules = try SeatbeltRules.forClam(policy, proxyPort: 9, base: shared)
@@ -53,5 +57,62 @@ struct SeatbeltTests {
         #expect(try await run("/usr/bin/touch", base.appending(path: "outside").path()) != 0)
         #expect(try await run(bin.appending(path: "tool").path(), "linked tools run") == 0)
         #expect(try await run("/bin/ls", link.deletingLastPathComponent().path()) != 0)
+    }
+
+    /// A worktree's clam commits to its own branch, and leaves the main checkout, other branches and hooks alone.
+    @Test func keepsAWorktreeToItsOwnBranch() async throws {
+        let base = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appending(path: "clam-worktree-\(UUID())")
+        let main = base.appending(path: "main")
+        let project = base.appending(path: "wt")
+        let clamRoot = base.appending(path: "clam")
+        let home = clamRoot.appending(path: "state/p/home")
+        let bin = clamRoot.appending(path: "state/p/bin")
+        for folder in [main, home, bin] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try git(in: main, "init", "-q", "-b", "main")
+        try git(in: main, "commit", "-q", "--allow-empty", "-m", "first")
+        try git(in: main, "worktree", "add", "-q", "-b", "feature", project.path())
+        try git(in: project, "config", "core.hooksPath", ".husky/_")
+        try FileManager.default.createDirectory(at: project.appending(path: ".husky/_"), withIntermediateDirectories: true)
+        let policy = try ClamPolicy.resolve(
+            config: ClamConfig(
+                folder: project.path(), profiles: [], folders: .init(write: [], read: []), tools: [:],
+                network: .init(domains: [], ports: []), mainRepository: main.path(), worktree: "wt", branch: "feature",
+            ),
+            profiles: [], toolPaths: [], hookFolders: [project.appending(path: ".husky")],
+            home: home, bin: bin, userHome: URL(filePath: "/Users/nobody"), clamRoot: clamRoot,
+        )
+        let shared = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Sources/clam/share/base.sb")
+        let rules = try SeatbeltRules.forClam(policy, proxyPort: 9, base: shared)
+        let environment = Self.gitIdentity.merging(
+            ["PATH": "/usr/bin:/bin", "HOME": home.path(), "TMPDIR": home.path(), "xcrun_db": home.appending(path: "xcrun_db").path()],
+        ) { _, new in new }
+        func run(_ command: String...) async throws -> Int32 {
+            try await Sandbox.run(command, rules: rules, environment: environment, output: .discarded)
+        }
+        let mainGit = main.appending(path: ".git")
+        #expect(try await run("/usr/bin/git", "-C", project.path(), "commit", "-q", "--allow-empty", "-m", "in the clam") == 0)
+        #expect(try await run("/usr/bin/touch", mainGit.appending(path: "HEAD").path()) != 0)
+        #expect(try await run("/usr/bin/touch", mainGit.appending(path: "index").path()) != 0)
+        #expect(try await run("/usr/bin/touch", mainGit.appending(path: "refs/heads/main").path()) != 0)
+        #expect(try await run("/usr/bin/touch", mainGit.appending(path: "packed-refs").path()) != 0)
+        #expect(try await run("/usr/bin/touch", project.appending(path: ".husky/pre-commit").path()) != 0)
+        #expect(try await run("/bin/mv", project.appending(path: ".husky").path(), project.appending(path: "h").path()) != 0)
+        #expect(try await run("/usr/bin/touch", project.appending(path: "ok").path()) == 0)
+    }
+
+    static let gitIdentity = [
+        "GIT_AUTHOR_NAME": "a", "GIT_AUTHOR_EMAIL": "a@b", "GIT_COMMITTER_NAME": "a", "GIT_COMMITTER_EMAIL": "a@b",
+    ]
+
+    func git(in folder: URL, _ arguments: String...) throws {
+        let process = Process()
+        process.executableURL = URL(filePath: "/usr/bin/git")
+        process.arguments = ["-C", folder.path()] + arguments
+        process.environment = Self.gitIdentity.merging(["PATH": "/usr/bin:/bin"]) { _, new in new }
+        try process.run()
+        process.waitUntilExit()
+        #expect(process.terminationStatus == 0)
     }
 }

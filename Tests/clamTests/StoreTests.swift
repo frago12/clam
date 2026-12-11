@@ -10,7 +10,7 @@ struct StoreTests {
     func config(_ folder: String) -> ClamConfig {
         ClamConfig(
             folder: folder, profiles: [], folders: .init(write: [], read: []), tools: [:],
-            network: .init(domains: [], ports: []), mainRepository: nil,
+            network: .init(domains: [], ports: []), mainRepository: nil, worktree: nil, branch: nil,
         )
     }
 
