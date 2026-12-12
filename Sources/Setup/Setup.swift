@@ -10,11 +10,13 @@ public struct SetupPlan: Sendable {
     public let tools: [(name: String, location: ToolLocation)]
     public let config: ClamConfig
 
-    /// `keeping` is the clam's current settings when setup runs again: its folders and network stay.
+    /// `keeping` is the clam's current settings when setup runs again: its folders and network stay,
+    /// and so do its profiles that setup didn't offer as a choice.
     public static func make(
         folder: URL,
         toolNames: [String],
         profileNames: [String],
+        offered: [String],
         keeping current: ClamConfig?,
         finder: ToolFinder,
         userHome: URL,
@@ -23,7 +25,15 @@ public struct SetupPlan: Sendable {
         let tools = try toolNames.filter { seen.insert($0).inserted }.map { (name: $0, location: try finder.find($0)) }
         let found = Self.programs(tools).mapValues { HomePath.abbreviate($0, home: userHome) }
         let fromHomebrew = found.values.contains { $0.hasPrefix("/opt/homebrew/") }
-        let profiles = profileNames + (fromHomebrew && !profileNames.contains("homebrew") ? ["homebrew"] : [])
+        var profiles = profileNames
+        if let current {
+            for name in current.profiles where !offered.contains(name) && !profiles.contains(name) {
+                profiles.append(name)
+            }
+        }
+        if fromHomebrew && !profiles.contains("homebrew") {
+            profiles.append("homebrew")
+        }
         let worktree = try GitWorktree.find(in: folder)
         let config = ClamConfig(
             folder: HomePath.abbreviate(folder, home: userHome),
