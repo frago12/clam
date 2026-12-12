@@ -25,6 +25,8 @@ public struct ClamPolicy: Equatable, Sendable {
     public let repositories: [URL]
     /// The main repo when the project is a linked worktree.
     public let mainRepository: URL?
+    /// The worktree's branch ref in the main repo's `.git`, nil when HEAD is detached.
+    public let branchRef: URL?
     /// Folders git runs hooks from, outside `.git` too (`core.hooksPath`): the clam must not write to them.
     public let hookFolders: [URL]
     public let userHome: URL
@@ -54,10 +56,14 @@ public struct ClamPolicy: Equatable, Sendable {
         let project = expand(config.folder)
         let mainRepository = config.mainRepository.map(expand)
         let mainGitWritable: [URL]
+        let branchRef: URL?
         if let mainRepository {
             mainGitWritable = try worktreeWritable(in: mainRepository.appending(path: ".git"), config: config)
+            // worktreeWritable has checked the branch name.
+            branchRef = config.branch.map { mainRepository.appending(path: ".git/refs/heads/\($0)") }
         } else {
             mainGitWritable = []
+            branchRef = nil
         }
         let extraWritable = (config.folders.write + profiles.flatMap(\.write)).map(expand)
         let writable = [project] + mainGitWritable + extraWritable
@@ -75,6 +81,7 @@ public struct ClamPolicy: Equatable, Sendable {
             project: project,
             repositories: unique([project] + [mainRepository].compactMap(\.self) + extraWritable),
             mainRepository: mainRepository,
+            branchRef: branchRef,
             hookFolders: hookFolders,
             userHome: userHome,
             clamRoot: clamRoot,
