@@ -2,10 +2,12 @@ import Foundation
 
 public enum GitError: Error, CustomStringConvertible {
     case unreadableGitFile(URL)
+    case couldNotSet(String, URL)
 
     public var description: String {
         switch self {
         case .unreadableGitFile(let file): "\(file.path(percentEncoded: false)) has no gitdir line"
+        case .couldNotSet(let key, let file): "git couldn't set \(key) in \(file.path(percentEncoded: false))"
         }
     }
 }
@@ -75,13 +77,23 @@ public enum GitHooks {
 }
 
 public enum GitIdentity {
-    /// Writes your `user.name` and `user.email` to `.gitconfig` in the clam's home.
+    /// Sets your `user.name` and `user.email` in `.gitconfig` in the clam's home. git does the quoting,
+    /// and every other setting there, such as the credential helper from `gh auth setup-git`, stays.
     public static func copy(into home: URL) throws {
-        let entries = try ["name", "email"].compactMap { key in try globalValue("user.\(key)").map { "\t\(key) = \($0)" } }
-        guard !entries.isEmpty else {
-            return
+        let file = home.appending(path: ".gitconfig")
+        for key in ["user.name", "user.email"] {
+            guard let value = try globalValue(key) else {
+                continue
+            }
+            let git = Process()
+            git.executableURL = URL(filePath: "/usr/bin/git")
+            git.arguments = ["config", "--file", file.path(percentEncoded: false), key, value]
+            try git.run()
+            git.waitUntilExit()
+            guard git.terminationStatus == 0 else {
+                throw GitError.couldNotSet(key, file)
+            }
         }
-        try ((["[user]"] + entries).joined(separator: "\n") + "\n").write(to: home.appending(path: ".gitconfig"), atomically: true, encoding: .utf8)
     }
 
     private static func globalValue(_ key: String) throws -> String? {

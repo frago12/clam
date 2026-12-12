@@ -47,6 +47,7 @@ struct PolicyTests {
         ])
         #expect(policy.domains == ["a.com", "b.com", "c.com"])
         #expect(policy.ports == [3000])
+        #expect(policy.branchRef?.path() == mainGit + "refs/heads/feature/a")
         #expect(policy.searchPath.map { $0.path() }.prefix(2) == ["/Users/me/.clam/a-1/bin", "/opt/homebrew/bin"])
     }
 
@@ -54,6 +55,13 @@ struct PolicyTests {
     func refusesFoldersThatReachTheSettings(folder: String) {
         #expect(throws: PolicyError.self) { try resolve(write: [folder]) }
         #expect(throws: PolicyError.self) { try resolve(read: [folder]) }
+        #expect(throws: PolicyError.self) {
+            try ClamPolicy.refuseUnsafe(HomePath.expand(folder, home: home), userHome: home, clamRoot: root)
+        }
+    }
+
+    @Test func letsSetupOpenAProjectUnderHome() throws {
+        try ClamPolicy.refuseUnsafe(home.appending(path: "code/a"), userHome: home, clamRoot: root)
     }
 
     @Test func refusesALinkToTheHomeFolder() throws {
@@ -87,6 +95,7 @@ struct PolicyTests {
 
     @Test func opensNoBranchForADetachedHead() throws {
         #expect(try !resolve(branch: nil).writable.contains { $0.path().contains("refs/heads") })
+        #expect(try resolve(branch: nil).branchRef == nil)
     }
 
     @Test func refusesBadPorts() {

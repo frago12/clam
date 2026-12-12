@@ -17,12 +17,15 @@ enum UsageError: Error, CustomStringConvertible {
     case unknown([String])
     case noClam(URL)
     case missingResource(String)
+    case unsafeClam(String, PolicyError)
 
     var description: String {
         switch self {
         case .unknown(let arguments): "unknown command: clam \(arguments.joined(separator: " ")). Run `clam help`"
         case .noClam(let folder): "\(folder.path(percentEncoded: false)) has no clam. Run `clam` to set one up"
         case .missingResource(let name): "\(name) is missing from clam's install folder. Reinstall clam"
+        case .unsafeClam(let folder, let error):
+            "\(error). An older clam set this clam up; run `clam rm` in \(folder) to remove it"
         }
     }
 }
@@ -193,8 +196,21 @@ struct Commands {
         return clam
     }
 
+    /// Refuses a folder no clam may open. When it belongs to a clam made before clam refused it, says how to remove that clam.
+    func refuseUnsafe(_ folder: URL, existing: Clam?) throws {
+        do {
+            try ClamPolicy.refuseUnsafe(folder, userHome: userHome, clamRoot: clamRoot)
+        } catch let error as PolicyError {
+            guard let existing else {
+                throw error
+            }
+            throw UsageError.unsafeClam(HomePath.abbreviate(existing.folder, home: userHome), error)
+        }
+    }
+
     /// Works out the tools' read paths each time, so the rules stay right after upgrades.
     func policy(for clam: Clam, config: ClamConfig) throws -> ClamPolicy {
+        try refuseUnsafe(clam.folder, existing: clam)
         let tools = config.toolPaths(home: userHome)
         return try ClamPolicy.resolve(
             config: config,

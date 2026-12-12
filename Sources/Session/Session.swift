@@ -36,7 +36,7 @@ public struct ClamSession: Sendable {
     /// Returns the command's exit status. The proxy stops when this returns or throws,
     /// and the command stops if the proxy dies first.
     public func run(_ command: [String], network: ProxyMode, output: SandboxOutput = .terminal) async throws -> Int32 {
-        try FileManager.default.createDirectory(at: temporaryFolder, withIntermediateDirectories: true)
+        try prepareFolders()
         let launch = ProxyLaunch(
             allow: try policy.domains.map(HostPattern.init),
             mode: network,
@@ -64,6 +64,15 @@ public struct ClamSession: Sendable {
             case .proxy(let status): throw SessionError.proxyStopped(status)
             case nil: throw SessionError.proxyStopped(-1)
             }
+        }
+    }
+
+    /// Makes the folders the clam needs but can't make itself, before the sandbox starts: its `tmp`, and the folder
+    /// of a branch like `feature/x`, which `git pack-refs` removes and the rules let the clam write in but not create.
+    public func prepareFolders() throws {
+        try FileManager.default.createDirectory(at: temporaryFolder, withIntermediateDirectories: true)
+        if let branchRef = policy.branchRef {
+            try FileManager.default.createDirectory(at: branchRef.deletingLastPathComponent(), withIntermediateDirectories: true)
         }
     }
 
