@@ -104,6 +104,8 @@
   (subpath "/private/var/db/timezone")
   (literal "/private/var/select/sh")
   (subpath "/private/var/db/xcode_select_link")
+  ;; macOS 27 keeps xcode-select's choice here; without it git and python3 can't start
+  (literal "/private/var/select/developer_dir")
   (literal "/etc") (literal "/var") (literal "/tmp")
   (literal "/dev/random") (literal "/dev/urandom") (literal "/dev/autofs_nowait"))
 

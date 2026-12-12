@@ -28,6 +28,24 @@ struct CheckTests {
         }
     }
 
+    @Test func theProcargsProbeFailsWhenPythonCannotStart() {
+        #expect(!WallCheck.Expectation.exits(WallCheck.procargsRefused).isMet(status: 1, output: "Operation not permitted"))
+    }
+
+    /// python3 starts in a clam, and the sandbox refuses it the arguments of a program outside.
+    @Test(.enabled(if: SeatbeltTests.commandLineToolsSelected))
+    func refusesOtherProgramsArguments() async throws {
+        let project = base.appending(path: "project")
+        try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+        let script = project.appending(path: "probe.py")
+        try WallCheck.procargsProbe.write(to: script, atomically: true, encoding: .utf8)
+        let rules = try SeatbeltRules.forClam(policy(profiles: []), proxyPort: 9, base: share.appending(path: "base.sb"), terminal: nil)
+        let status = try await Sandbox.run(
+            ["/usr/bin/python3", script.path(), String(getpid())], rules: rules, environment: ["PATH": "/usr/bin:/bin"], output: .discarded,
+        )
+        #expect(status == WallCheck.procargsRefused)
+    }
+
     @Test func skipsTheTerminalProbeWhenTheTerminalsProfileIsOn() throws {
         #expect(try WallCheck.terminalProbes(policy(profiles: [terminals]), own: nil).isEmpty)
     }
