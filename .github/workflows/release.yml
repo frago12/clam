@@ -26,7 +26,7 @@ jobs:
           swift build -c release
           bin="$(swift build -c release --show-bin-path)"
           mkdir dist
-          tar -czf "dist/clam-$VERSION.tar.gz" -C "$bin" clam clam_clam.bundle
+          tar -czf "dist/clam-$VERSION.tar.gz" LICENSE -C "$bin" clam clam_clam.bundle
           printf '%s\n' "$VERSION" > dist/latest
       - name: Sign
         env:

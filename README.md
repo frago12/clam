@@ -176,3 +176,13 @@ log stream --style syslog --predicate 'process == "kernel" AND sender == "Sandbo
 git config core.hooksPath .githooks   # once, after cloning
 scripts/check                         # lint, build with warnings as errors, test
 ```
+
+## License
+
+Copyright © 2026 Francisco González.
+
+Clam’s code and documentation are licensed under the [Apache License, Version 2.0](LICENSE) (`Apache-2.0`).
+
+The [Clam logo](website/mark.svg) and illustrations (`website/*.webp`) are excluded from this license. All rights to that artwork are reserved. Section 6 covers use of the Clam name. The Apple and GitHub marks belong to their respective owners.
+
+The website fonts retain their SIL Open Font License 1.1 terms. See [Geist](website/fonts/geist-OFL.txt), [DM Sans](website/fonts/dm-sans-OFL.txt) and [Newsreader](website/fonts/newsreader-OFL.txt).
