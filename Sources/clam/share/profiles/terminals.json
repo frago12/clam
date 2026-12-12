@@ -1,0 +1,4 @@
+{
+  "description": "Every terminal, for tmux and script. Lets the clam read and type into every terminal window",
+  "rules": ["(allow file-read* file-write* file-ioctl (regex #\"^/dev/ttys[0-9]+$\"))"],
+}

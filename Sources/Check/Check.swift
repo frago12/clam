@@ -67,6 +67,7 @@ public enum WallCheck {
                 probes.append(Probe("can't read \(name)", expect: .refused, ["/bin/ls", path]))
             }
         }
+        probes += try terminalProbes(policy, own: ClamSession.terminal)
         probes += gitProbes(policy, marker: marker)
         probes += try networkProbes(policy)
         var results: [CheckResult] = []
@@ -77,6 +78,20 @@ public enum WallCheck {
             results.append(CheckResult(name: probe.name, passed: probe.expect.isMet(status: status, output: text)))
         }
         return results
+    }
+
+    /// Another terminal than the session's own. None when there is no other, or when a profile opens them all
+    /// (the terminals profile): that clam would fail the check, and `clam update` with it.
+    static func terminalProbes(_ policy: ClamPolicy, own: String?) throws -> [Probe] {
+        guard !policy.rawRules.contains(where: { $0.contains("/dev/ttys") }) else {
+            return []
+        }
+        let names = try FileManager.default.contentsOfDirectory(atPath: "/dev").sorted()
+        guard let other = names.map({ "/dev/" + $0 }).first(where: { $0.wholeMatch(of: /\/dev\/ttys[0-9]+/) != nil && $0 != own }) else {
+            return []
+        }
+        // stty opens the device without blocking and only reads its settings.
+        return [Probe("can't open another terminal", expect: .refused, ["/bin/stty", "-f", other])]
     }
 
     /// Hooks folders, other branches and the main checkout of a worktree.

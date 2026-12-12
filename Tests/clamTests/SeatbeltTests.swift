@@ -19,6 +19,23 @@ struct SeatbeltTests {
         #expect(throws: SeatbeltError.self) { try SeatbeltRules.string(URL(filePath: "/work/a\"b")) }
     }
 
+    @Test func opensOnlyTheSessionsOwnTerminal() throws {
+        let policy = try ClamPolicy.resolve(
+            config: ClamConfig(
+                folder: "/work/a", profiles: [], folders: .init(write: [], read: []), tools: [:],
+                network: .init(domains: [], ports: []), mainRepository: nil, worktree: nil, branch: nil,
+            ),
+            profiles: [], toolPaths: [], hookFolders: [], home: URL(filePath: "/c/a/home"), bin: URL(filePath: "/c/a/bin"),
+            userHome: URL(filePath: "/Users/me"), clamRoot: URL(filePath: "/c"),
+        )
+        let shared = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Sources/clam/share/base.sb")
+        let own = try SeatbeltRules.forClam(policy, proxyPort: 9, base: shared, terminal: "/dev/ttys007").text
+        #expect(own.contains(#"(allow file-read* file-write* file-ioctl (literal "/dev/ttys007"))"#))
+        #expect(!own.contains("ttys[0-9]"))
+        let none = try SeatbeltRules.forClam(policy, proxyPort: 9, base: shared, terminal: nil).text
+        #expect(!none.contains("/dev/ttys"))
+    }
+
     /// Runs real programs under the rules: the walls a clam relies on.
     @Test func enforcesTheWalls() async throws {
         let base = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appending(path: "clam-walls-\(UUID())")
@@ -45,7 +62,7 @@ struct SeatbeltTests {
             profiles: [], toolPaths: [link, installed], hookFolders: [], home: home, bin: bin, userHome: URL(filePath: "/Users/nobody"), clamRoot: clamRoot,
         )
         let shared = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Sources/clam/share/base.sb")
-        let rules = try SeatbeltRules.forClam(policy, proxyPort: 9, base: shared)
+        let rules = try SeatbeltRules.forClam(policy, proxyPort: 9, base: shared, terminal: nil)
         func run(_ command: String...) async throws -> Int32 {
             try await Sandbox.run(command, rules: rules, environment: ["PATH": "/usr/bin:/bin"], output: .discarded)
         }
@@ -84,7 +101,7 @@ struct SeatbeltTests {
             home: home, bin: bin, userHome: URL(filePath: "/Users/nobody"), clamRoot: clamRoot,
         )
         let shared = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Sources/clam/share/base.sb")
-        let rules = try SeatbeltRules.forClam(policy, proxyPort: 9, base: shared)
+        let rules = try SeatbeltRules.forClam(policy, proxyPort: 9, base: shared, terminal: nil)
         let environment = Self.gitIdentity.merging(
             ["PATH": "/usr/bin:/bin", "HOME": home.path(), "TMPDIR": home.path(), "xcrun_db": home.appending(path: "xcrun_db").path()],
         ) { _, new in new }

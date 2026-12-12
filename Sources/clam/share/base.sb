@@ -107,7 +107,9 @@
   (literal "/etc") (literal "/var") (literal "/tmp")
   (literal "/dev/random") (literal "/dev/urandom") (literal "/dev/autofs_nowait"))
 
+;; Other terminals stay closed: clam adds the session's own terminal after these lines,
+;; and the terminals profile opens them all.
 (allow file-read* file-write* file-ioctl
   (literal "/dev/null") (literal "/dev/zero") (literal "/dev/tty") (literal "/dev/dtracehelper")
-  (literal "/dev/ptmx") (regex #"^/dev/ttys[0-9]+$") (regex #"^/dev/fd/"))
+  (literal "/dev/ptmx") (regex #"^/dev/fd/"))
 (allow pseudo-tty)
