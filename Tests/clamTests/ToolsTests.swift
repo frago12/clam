@@ -43,4 +43,27 @@ struct ToolsTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: bin.path()) == ["a"])
         #expect(try FileManager.default.destinationOfSymbolicLink(atPath: bin.appending(path: "a").path()) == "/bin/echo")
     }
+
+    @Test func leavesMatchingLinksAlone() throws {
+        let bin = FileManager.default.temporaryDirectory.appending(path: "clam-bin-\(UUID())")
+        let tools = ["a": URL(filePath: "/bin/ls")]
+        try ToolLinks.sync(tools, in: bin)
+        let before = try FileManager.default.attributesOfItem(atPath: bin.appending(path: "a").path())[.systemFileNumber] as? Int
+        try ToolLinks.sync(tools, in: bin)
+        let after = try FileManager.default.attributesOfItem(atPath: bin.appending(path: "a").path())[.systemFileNumber] as? Int
+        #expect(before != nil && before == after)
+    }
+
+    @Test func startsTogetherOnceLinked() async throws {
+        let bin = FileManager.default.temporaryDirectory.appending(path: "clam-bin-\(UUID())")
+        let tools = ["a": URL(filePath: "/bin/ls"), "b": URL(filePath: "/bin/cat")]
+        try ToolLinks.sync(tools, in: bin)
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for _ in 0..<8 {
+                group.addTask { try ToolLinks.sync(tools, in: bin) }
+            }
+            try await group.waitForAll()
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: bin.path()).sorted() == ["a", "b"])
+    }
 }
