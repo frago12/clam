@@ -98,11 +98,21 @@ public enum ToolFiles {
 }
 
 public enum ToolLinks {
-    /// Makes `bin` hold exactly one link per tool.
+    /// Makes `bin` hold exactly one link per tool. Leaves it alone when it already does, so sessions starting together don't collide.
+    /// shortcut: two starts right after the tool list changes can still collide, upgrade to a lock if that shows up.
     public static func sync(_ tools: [String: URL], in bin: URL) throws {
         let files = FileManager.default
         try files.createDirectory(at: bin, withIntermediateDirectories: true)
-        for entry in try files.contentsOfDirectory(atPath: bin.path(percentEncoded: false)) {
+        let entries = try files.contentsOfDirectory(atPath: bin.path(percentEncoded: false))
+        let linked = try Set(entries) == Set(tools.keys) && tools.allSatisfy { name, program in
+            let link = bin.appending(path: name)
+            return try link.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == true
+                && files.destinationOfSymbolicLink(atPath: link.path(percentEncoded: false)) == program.path(percentEncoded: false)
+        }
+        if linked {
+            return
+        }
+        for entry in entries {
             try files.removeItem(at: bin.appending(path: entry))
         }
         for (name, program) in tools {
