@@ -20,8 +20,24 @@ struct ProfilesTests {
 
     @Test func ownProfilesReplaceShippedOnes() throws {
         let catalog = ProfileCatalog(shipped: shipped, user: user)
-        try catalog.save(Profile(description: "mine", domains: ["example.com"]), as: "github")
+        try FileManager.default.createDirectory(at: user, withIntermediateDirectories: true)
+        try #"{ "description": "mine", "domains": ["example.com"] }"#.write(
+            to: user.appending(path: "github.json"), atomically: true, encoding: .utf8)
         #expect(try catalog.named(["github"]).first?.description == "mine")
+    }
+
+    @Test func savesANewNameOnce() throws {
+        let catalog = ProfileCatalog(shipped: shipped, user: user)
+        try catalog.save(Profile(description: "mine", domains: ["example.com"]), as: "work")
+        #expect(try catalog.named(["work"]).first?.domains == ["example.com"])
+        #expect(throws: ProfileError.self) { try catalog.save(Profile(description: "again"), as: "work") }
+        #expect(try catalog.named(["work"]).first?.description == "mine")
+    }
+
+    @Test func wontReplaceAShippedProfile() {
+        let catalog = ProfileCatalog(shipped: shipped, user: user)
+        #expect(throws: ProfileError.self) { try catalog.save(Profile(description: "mine"), as: "github") }
+        #expect(!FileManager.default.fileExists(atPath: user.appending(path: "github.json").path(percentEncoded: false)))
     }
 
     @Test func refusesUnknownAndBadNames() {
