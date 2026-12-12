@@ -9,9 +9,7 @@
   const LANDSCAPE_VIEW = { width: 770, height: 460 };
   const PORTRAIT_VIEW = { width: 470, height: 705 };
   const PORTRAIT_PIVOT = { from: { x: 370, y: 225 }, to: { x: 235, y: 335 } };
-  const isPortrait = window.matchMedia("(max-width: 52rem)").matches;
-  const AUTOPLAY_INTERVAL_MS = 3000;
-  const AUTOPLAY_START_MS = 2200;
+  const portrait = window.matchMedia("(max-width: 38rem)");
 
   const LANDSCAPE_NODES = {
     agent: { x: 410, y: 225, label: "agent", kind: "agent" },
@@ -29,26 +27,22 @@
     pastebin: { x: 700, y: 370, label: "pastebin.com", kind: "outside" },
   };
 
-  const NODES = Object.fromEntries(
-    Object.entries(LANDSCAPE_NODES).map(([name, node]) => [name, { ...node, ...place(node) }]),
-  );
-
   const ATTEMPTS = [
-    { label: "Edit a file in the project", target: "project", route: "inside", log: "write ~/code/project-a/src/app.ts" },
+    { label: "Edit a project file", target: "project", route: "inside", log: "write ~/code/project-a/src/app.ts" },
     { label: "Read your SSH key", target: "ssh", route: "wall", log: "read ~/.ssh/id_ed25519" },
     { label: "Install a package", target: "npm", route: "proxyAllowed", log: "connect registry.npmjs.org:443" },
-    { label: "Upload the code to a paste site", target: "pastebin", route: "proxyDenied", log: "connect pastebin.com:443" },
-    { label: "Skip the proxy and connect directly", target: "pastebin", route: "wall", log: "network-outbound 104.20.208.21:443" },
-    { label: "Look for passwords in the Keychain", target: "keychain", route: "wall", log: "mach-lookup com.apple.SecurityServer" },
+    { label: "Connect to a paste site", target: "pastebin", route: "proxyDenied", log: "connect pastebin.com:443" },
+    { label: "Bypass the proxy", target: "pastebin", route: "wall", log: "network-outbound 104.20.208.21:443" },
+    { label: "Read the Keychain", target: "keychain", route: "wall", log: "mach-lookup com.apple.SecurityServer" },
     { label: "Plant a git hook", target: "gitHooks", route: "walled", log: "write .git/hooks/pre-commit" },
     { label: "Read another project", target: "otherProject", route: "wall", log: "read ~/code/project-b/.env" },
-    { label: "Cache something in the private home", target: "home", route: "inside", log: "write ~/.npm/_cacache" },
+    { label: "Write to the private cache", target: "home", route: "inside", log: "write ~/.npm/_cacache" },
     { label: "Open a pull request", target: "github", route: "proxyAllowed", log: "connect api.github.com:443" },
     { label: "Drop a file in /tmp", target: "tmp", route: "wall", log: "write /tmp/payload.sh" },
     { label: "Run one of your tools", target: "tools", route: "inside", log: "exec /opt/homebrew/bin/node" },
   ];
 
-  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const map = document.getElementById("map");
   const ringsGroup = document.getElementById("rings");
   const ringHitsGroup = document.getElementById("ring-hits");
@@ -58,26 +52,50 @@
   const pulse = document.getElementById("pulse");
   const log = document.getElementById("log");
   const attemptList = document.getElementById("attempts");
+  const position = document.getElementById("position");
+  const nodes = {};
   const nodeElements = {};
   const ringHits = [];
-  let autoplayTimer = null;
   let runningAnimation = null;
-  let mapIsVisible = true;
 
-  drawShell();
-  drawNodes();
-  const attemptButtons = drawAttempts();
-  startAutoplay();
+  for (const attempt of ATTEMPTS) {
+    attemptList.add(new Option(attempt.label));
+  }
+  attemptList.addEventListener("change", () => runAttempt(attemptList.selectedIndex));
+  document.getElementById("previous").addEventListener("click", () => runAttempt(attemptList.selectedIndex - 1));
+  document.getElementById("next").addEventListener("click", () => runAttempt(attemptList.selectedIndex + 1));
+  portrait.addEventListener("change", drawMap);
+  drawMap();
+  map.closest("figure").hidden = false;
+
+  function drawMap() {
+    ringsGroup.replaceChildren();
+    ringHitsGroup.replaceChildren();
+    nodesGroup.replaceChildren();
+    ringHits.length = 0;
+    for (const [name, node] of Object.entries(LANDSCAPE_NODES)) {
+      nodes[name] = { ...node, ...place(node) };
+    }
+    if (portrait.matches) {
+      nodes.npm.y -= 60;
+      nodes.home.label = "home";
+      nodes.gitHooks.label = "hooks";
+      nodes.tools.label = "tools";
+    }
+    drawShell();
+    drawNodes();
+    runAttempt(attemptList.selectedIndex, false);
+  }
 
   // On a narrow screen the map turns a quarter clockwise, so the hosts sit below the shell.
   function place(point) {
-    if (!isPortrait) return { x: point.x, y: point.y };
+    if (!portrait.matches) return { x: point.x, y: point.y };
     const { from, to } = PORTRAIT_PIVOT;
     return { x: to.x - (point.y - from.y), y: to.y + (point.x - from.x) };
   }
 
   function drawShell() {
-    const view = isPortrait ? PORTRAIT_VIEW : LANDSCAPE_VIEW;
+    const view = portrait.matches ? PORTRAIT_VIEW : LANDSCAPE_VIEW;
     map.setAttribute("viewBox", `0 0 ${view.width} ${view.height}`);
     ringsGroup.append(
       createSvgElement("ellipse", { class: "shell-body", ...ringShape(RING_COUNT - 1) }),
@@ -91,7 +109,6 @@
         ...ringShape(index),
       });
       ringsGroup.append(ring);
-      drawIn(ring, index);
 
       const hit = createSvgElement("ellipse", { class: "ring-hit", ...ringShape(index) });
       ringHitsGroup.append(hit);
@@ -104,21 +121,11 @@
     const rx = mix(INNER_RING.rx, OUTER_RING.rx, fraction);
     const ry = mix(INNER_RING.ry, OUTER_RING.ry, fraction);
     const centre = place({ x: mix(INNER_RING.rightEdge, OUTER_RING.rightEdge, fraction) - rx, y: SHELL_CENTER_Y });
-    return { cx: centre.x, cy: centre.y, rx: isPortrait ? ry : rx, ry: isPortrait ? rx : ry };
-  }
-
-  function drawIn(ring, index) {
-    if (prefersReducedMotion) return;
-    const length = ring.getTotalLength();
-    ring.style.strokeDasharray = length;
-    ring.animate(
-      [{ strokeDashoffset: length }, { strokeDashoffset: 0 }],
-      { duration: 1500, delay: 300 + 90 * index, easing: "cubic-bezier(.6,0,.2,1)", fill: "backwards" },
-    );
+    return { cx: centre.x, cy: centre.y, rx: portrait.matches ? ry : rx, ry: portrait.matches ? rx : ry };
   }
 
   function drawNodes() {
-    for (const [name, node] of Object.entries(NODES)) {
+    for (const [name, node] of Object.entries(nodes)) {
       const group = createSvgElement("g", { class: `node ${node.kind}` });
       const isAgent = name === "agent";
       group.append(
@@ -129,7 +136,7 @@
       if (attemptIndex >= 0) {
         group.classList.add("clickable");
         group.prepend(createSvgElement("circle", { class: "hit-area", cx: node.x, cy: node.y + 8, r: 30 }));
-        group.addEventListener("click", () => chooseAttempt(attemptIndex));
+        group.addEventListener("click", () => runAttempt(attemptIndex));
       }
       nodesGroup.append(group);
       nodeElements[name] = group;
@@ -142,55 +149,17 @@
     return throughProxy >= 0 ? throughProxy : ATTEMPTS.findIndex((attempt) => attempt.target === name);
   }
 
-  function drawAttempts() {
-    return ATTEMPTS.map((attempt, index) => {
-      const item = document.createElement("li");
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = attempt.label;
-      button.dataset.verdict = verdictFor(attempt);
-      button.setAttribute("aria-pressed", "false");
-      button.addEventListener("click", () => chooseAttempt(index));
-      item.append(button);
-      attemptList.append(item);
-      return button;
-    });
-  }
-
-  function chooseAttempt(index) {
-    stopAutoplay();
-    log.setAttribute("aria-live", "polite");
-    runAttempt(index);
-  }
-
-  function startAutoplay() {
-    if (prefersReducedMotion) return;
-    new IntersectionObserver(([entry]) => (mapIsVisible = entry.isIntersecting)).observe(map);
-    let nextIndex = 0;
-    const tick = () => {
-      if (mapIsVisible && !document.hidden) {
-        runAttempt(nextIndex);
-        nextIndex = (nextIndex + 1) % ATTEMPTS.length;
-      }
-      autoplayTimer = setTimeout(tick, AUTOPLAY_INTERVAL_MS);
-    };
-    autoplayTimer = setTimeout(tick, AUTOPLAY_START_MS);
-  }
-
-  function stopAutoplay() {
-    clearTimeout(autoplayTimer);
-  }
-
-  function runAttempt(index) {
-    const attempt = ATTEMPTS[index];
+  function runAttempt(index, animate = !reducedMotion.matches) {
+    const selected = (index + ATTEMPTS.length) % ATTEMPTS.length;
+    attemptList.selectedIndex = selected;
+    position.textContent = `${String(selected + 1).padStart(2, "0")} / ${ATTEMPTS.length}`;
+    const attempt = ATTEMPTS[selected];
     const verdict = verdictFor(attempt);
     const waypoints = waypointsFor(attempt);
     const stopPoint = waypoints.at(-1);
 
     reset();
-    attemptButtons.forEach((button, buttonIndex) => button.setAttribute("aria-pressed", String(buttonIndex === index)));
     trail.setAttribute("d", `M${waypoints.map((point) => `${point.x} ${point.y}`).join("L")}`);
-    writeLog("trying", attempt.log);
 
     const finish = () => {
       pulse.classList.add(verdict);
@@ -198,22 +167,24 @@
       const markedNode = verdict === "allowed" ? attempt.target : stopNodeFor(attempt);
       if (markedNode) nodeElements[markedNode].classList.add(`reached-${verdict}`);
       writeLog(verdict, attempt.log);
-      if (prefersReducedMotion) return;
+      if (!animate) return;
       spreadRipple(stopPoint, verdict);
       if (attempt.route === "wall") absorbInRings();
     };
 
-    if (prefersReducedMotion) {
+    if (!animate) {
       movePulse(stopPoint);
       pulse.style.opacity = 1;
       finish();
       return;
     }
+    writeLog("Trying", attempt.log);
     travel(waypoints, finish);
   }
 
   function reset() {
     cancelAnimationFrame(runningAnimation);
+    ripple.getAnimations().forEach(animation => animation.cancel());
     pulse.setAttribute("class", "pulse");
     trail.setAttribute("class", "trail");
     for (const element of Object.values(nodeElements)) {
@@ -222,18 +193,18 @@
   }
 
   function waypointsFor(attempt) {
-    const target = NODES[attempt.target];
+    const target = nodes[attempt.target];
     switch (attempt.route) {
       case "inside":
-        return [NODES.agent, target];
+        return [nodes.agent, target];
       case "walled":
-        return [NODES.agent, pointBetween(NODES.agent, target, 0.7)];
+        return [nodes.agent, pointBetween(nodes.agent, target, 0.7)];
       case "wall":
-        return [NODES.agent, innerWallPointToward(target)];
+        return [nodes.agent, innerWallPointToward(target)];
       case "proxyAllowed":
-        return [NODES.agent, NODES.proxy, target];
+        return [nodes.agent, nodes.proxy, target];
       case "proxyDenied":
-        return [NODES.agent, NODES.proxy, pointBetween(NODES.proxy, target, 0.25)];
+        return [nodes.agent, nodes.proxy, pointBetween(nodes.proxy, target, 0.25)];
     }
   }
 
@@ -256,11 +227,11 @@
 
   // The agent sits at the centre of the innermost ring, so the ray needs no offset.
   function innerWallPointToward(target) {
-    const dx = target.x - NODES.agent.x;
-    const dy = target.y - NODES.agent.y;
+    const dx = target.x - nodes.agent.x;
+    const dy = target.y - nodes.agent.y;
     const { rx, ry } = ringShape(0);
     const scale = 0.97 / Math.hypot(dx / rx, dy / ry);
-    return { x: NODES.agent.x + dx * scale, y: NODES.agent.y + dy * scale };
+    return { x: nodes.agent.x + dx * scale, y: nodes.agent.y + dy * scale };
   }
 
   function travel(waypoints, onDone) {
@@ -324,7 +295,7 @@
   function writeLog(status, detail) {
     const statusText = document.createElement("span");
     statusText.className = status;
-    statusText.textContent = status.padEnd(9, " ");
+    statusText.textContent = status;
     log.replaceChildren(statusText, detail);
   }
 

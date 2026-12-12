@@ -16,24 +16,13 @@
   caret.className = "caret";
   let currentRun = 0;
 
-  terminal.parentElement.style.minHeight = `${terminal.parentElement.offsetHeight}px`;
   addReplayButton();
-  playWhenSeen();
-
-  function playWhenSeen() {
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      observer.disconnect();
-      play();
-    }, { threshold: 0.35 });
-    observer.observe(terminal);
-  }
 
   function addReplayButton() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "replay";
-    button.textContent = "Replay";
+    button.textContent = "Play setup";
     button.addEventListener("click", play);
     terminal.closest("figure").querySelector("figcaption").append(button);
   }
@@ -41,6 +30,7 @@
   async function play() {
     const run = ++currentRun;
     const isCurrent = () => run === currentRun;
+    terminal.parentElement.style.minHeight = `${terminal.parentElement.offsetHeight}px`;
     terminal.replaceChildren(caret);
     config.classList.add("replaying");
     config.querySelectorAll(".lit").forEach((part) => part.classList.remove("lit"));
@@ -54,6 +44,7 @@
       if (!isCurrent()) return;
     }
     config.classList.remove("replaying");
+    terminal.parentElement.style.removeProperty("min-height");
   }
 
   async function typeAnswer(answer, isCurrent) {

@@ -3,85 +3,112 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>clam: a shell around your coding agent</title>
-  <meta name="description" content="clam runs coding agents inside one project folder on macOS, walled in by Apple's own sandbox. Nothing third-party to install.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <title>clam — A shell for your coding agent</title>
+  <meta name="description" content="Run coding agents in one project folder with the built-in macOS sandbox. Choose the tools, folders and hosts each agent can reach.">
+  <meta name="theme-color" content="#faf9f4">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/newsreader-italic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
+  <script src="page.js" defer></script>
+  <script src="shell-map.js" defer></script>
+  <script src="first-run.js" defer></script>
 </head>
-<body>
-  <nav class="depth" aria-label="Sections">
-    <span class="depth-pearl"></span>
-    <a href="#top"><span>Top</span></a>
-    <a href="#how-it-works"><span>How it works</span></a>
-    <a href="#use-cases"><span>Use cases</span></a>
-    <a href="#architecture"><span>Inside a clam</span></a>
-    <a href="#limits"><span>Limits</span></a>
-    <a href="#install"><span>Install</span></a>
-  </nav>
+<body id="top">
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="arrow" viewBox="0 0 24 24">
+      <path d="M4 12h16m-7-7 7 7-7 7"/>
+    </symbol>
+    <symbol id="copy" viewBox="0 0 24 24">
+      <rect x="8" y="8" width="12" height="13" rx="2"/>
+      <path d="M15 5v-.5A1.5 1.5 0 0 0 13.5 3h-9A1.5 1.5 0 0 0 3 4.5v10A1.5 1.5 0 0 0 4.5 16H5"/>
+    </symbol>
+    <symbol id="apple" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M17.05 12.54c.03 3.27 2.87 4.36 2.9 4.37-.03.08-.45 1.55-1.5 3.07-.91 1.31-1.85 2.62-3.33 2.65-1.45.03-1.92-.85-3.58-.85s-2.18.82-3.55.88c-1.42.05-2.5-1.42-3.42-2.72C2.7 17.26 1.29 12.4 3.22 9.12a5.33 5.33 0 0 1 4.51-2.74c1.4-.03 2.73.94 3.58.94.86 0 2.46-1.16 4.15-.99.7.03 2.69.28 3.97 2.1-.1.07-2.4 1.42-2.38 4.11ZM14.4 4.56c.76-.92 1.28-2.2 1.14-3.48-1.1.05-2.46.73-3.25 1.65-.72.82-1.34 2.13-1.17 3.39 1.23.1 2.5-.63 3.28-1.56Z"/>
+    </symbol>
+    <symbol id="github" viewBox="0 0 16 16">
+      <path fill="currentColor" stroke="none" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.35-1.01.08-2.12 0 0 .67-.22 2.2.82a7.7 7.7 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.43 1.11.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.74.54 1.49v2.19c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/>
+    </symbol>
+  </svg>
 
-  <header class="top">
-    <a class="wordmark" href="#top">clam</a>
-    <nav>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead frame">
+    <a class="brand" href="#top"><img src="mark.svg" width="42" height="37" alt="">clam</a>
+    <button class="menu" aria-label="Menu" aria-controls="navigation" aria-expanded="false" hidden>
+      <span></span><span></span>
+    </button>
+    <nav id="navigation" aria-label="Main">
+      <a href="#quick-start">Quick start</a>
       <a href="#how-it-works">How it works</a>
       <a href="#use-cases">Use cases</a>
-      <a href="#architecture">Inside a clam</a>
       <a href="#limits">Limits</a>
       <a href="#install">Install</a>
-      <a href="https://github.com/frago12/clam">GitHub</a>
     </nav>
+    <a class="github" href="https://github.com/frago12/clam">
+      <svg class="icon" aria-hidden="true"><use href="#github"/></svg>
+      GitHub
+      <svg class="icon external" aria-hidden="true"><use href="#arrow"/></svg>
+    </a>
   </header>
 
-  <main>
-    <section id="top" class="hero">
-      <div class="hero-text">
-        <h1>A shell around your coding agent.</h1>
-        <p class="lede">
-          Run coding agents inside one project folder on your Mac, walled in by Apple's own sandbox.
-        </p>
-        <div class="install">
-          <code id="install-command">curl -fsSL https://getclam.sh/install.sh | sh</code>
-          <button type="button" class="copy" data-copy="install-command">Copy</button>
+  <main id="main">
+    <section class="hero" aria-labelledby="headline">
+      <div class="frame">
+        <div class="intro">
+          <a class="release label" href="https://github.com/frago12/clam/releases/latest">
+            <span></span> clam v0.7.0
+            <svg class="icon external" aria-hidden="true"><use href="#arrow"/></svg>
+          </a>
+          <h1 id="headline">A shell for your<br> <em>coding agent.</em></h1>
+          <p>Run AI agents in a single project folder. Clam uses the native macOS sandbox to keep the rest of your Mac private.</p>
+          <button class="command install" data-copy>
+            <code>curl -fsSL https://getclam.sh/install.sh | sh</code>
+            <svg class="icon" aria-hidden="true"><use href="#copy"/></svg>
+          </button>
+          <p class="requires">
+            <svg class="icon" aria-hidden="true"><use href="#apple"/></svg>
+            macOS 26 or 27 <span>·</span> Apple silicon <span>·</span> Command Line Tools
+          </p>
         </div>
-        <p class="needs">Needs an Apple silicon Mac on macOS 26 or 27 and the Command Line Tools. Nothing third-party to install.</p>
+
+        <figure class="specimen">
+          <svg class="guides" viewBox="0 0 600 600" fill="none" aria-hidden="true">
+            <circle cx="300" cy="300" r="280" stroke-dasharray="2 5"/>
+            <path d="M300 4v592M4 300h592" stroke-dasharray="2 5" opacity=".6"/>
+            <g class="ticks">
+              <path d="M12 300h16m-8-8v16m552-8h16m-8-8v16M300 12v16m-8-8h16m-8 552v16m-8-8h16"/>
+              <circle cx="102" cy="102" r="3"/>
+              <circle cx="498" cy="498" r="3"/>
+              <circle cx="58" cy="440" r="3"/>
+              <circle cx="542" cy="160" r="3"/>
+            </g>
+          </svg>
+          <a class="shell" href="#architecture" aria-label="Explore what’s inside the sandbox">
+            <img src="clam.webp" alt="A blue engraved clam holding a pearl" width="1254" height="1254" fetchpriority="high">
+            <svg class="prompt-mark" viewBox="0 0 60 42" aria-hidden="true">
+              <path d="m6 6 16 14L6 34"/><path d="M29 35h24"/>
+            </svg>
+          </a>
+          <figcaption>Fig. 01</figcaption>
+        </figure>
+        <a class="explore label" href="#quick-start">
+          <span><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></span> Scroll to explore
+        </a>
       </div>
-      <figure class="map">
-        <svg id="map" viewBox="0 0 770 460" role="img" aria-label="The agent sits inside a shell of layered walls with the project, a private home and its tools. SSH keys, the Keychain, other projects and /tmp are outside. Network traffic leaves only through the proxy, where the walls meet.">
-          <defs>
-            <linearGradient id="nacre-rings" gradientUnits="userSpaceOnUse" x1="155" y1="65" x2="585" y2="385">
-              <stop offset="0" stop-color="#5FD4C0"/>
-              <stop offset="0.28" stop-color="#BFE9F0"/>
-              <stop offset="0.55" stop-color="#D9B8F0"/>
-              <stop offset="0.78" stop-color="#FFD9A8"/>
-              <stop offset="1" stop-color="#8FB4F5"/>
-            </linearGradient>
-          </defs>
-          <g id="rings"></g>
-          <g id="ring-hits"></g>
-          <path id="trail" class="trail"/>
-          <g id="nodes"></g>
-          <circle id="ripple" class="ripple" r="7"/>
-          <circle id="pulse" class="pulse" r="6"/>
-        </svg>
-        <figcaption>
-          <output id="log" class="log" aria-live="off">Pick something the agent tries.</output>
-          <ul class="attempts" id="attempts" aria-label="Things the agent tries"></ul>
-        </figcaption>
-      </figure>
+      <svg class="tides" aria-hidden="true" viewBox="0 0 1440 280" preserveAspectRatio="none"></svg>
     </section>
 
-    <section id="how-it-works" class="usage" aria-labelledby="usage-title">
-      <h2 id="usage-title">How it works</h2>
-      <div class="usage-grid">
-        <div>
-          <h3>Run it in a project folder</h3>
-          <p>The first run asks what to allow.</p>
-          <figure class="code-window">
-            <figcaption>Terminal</figcaption>
-            <pre><code id="first-run"><span class="prompt">$</span> <kbd>cd ~/code/project-a</kbd>
+    <section class="chapter frame" id="quick-start" aria-labelledby="quick-title">
+      <p class="label section-label">01 / Quick start</p>
+      <div class="chapter-intro">
+        <h2 id="quick-title">Your first <em>clam.</em></h2>
+        <p>Run <code>clam</code> from your project root. Choose tools and network profiles, then press <kbd>c</kbd> to save your settings and enter the sandbox.</p>
+      </div>
+      <div class="walkthrough">
+        <figure class="code-window">
+          <figcaption>Terminal</figcaption>
+          <pre><code id="first-run"><span class="prompt">$</span> <kbd>cd ~/code/project-a</kbd>
 <span class="prompt">$</span> <kbd data-lights="folder">clam</kbd>
-No clam here yet. Setting one up for ~/code/project-a
 
 Tools to allow (names, separated by spaces): <kbd data-lights="tools">node gh</kbd>
 
@@ -96,193 +123,178 @@ Pick any (for example: 1 2 3): <kbd data-lights="profiles">1 2 3</kbd>
 Looking for tools...
   node     /opt/homebrew/bin/node
   gh       /opt/homebrew/bin/gh
+
+Profiles: base claude github npm homebrew
+
 [c] create and enter    [q] quit, nothing is written  <kbd>c</kbd>
 Created the clam project-a-3f2a1c.</code></pre>
-          </figure>
-        </div>
-        <div>
-          <h3>Say what the clam can reach</h3>
-          <p>Anything not listed stays outside.</p>
-          <figure class="code-window">
-            <figcaption>~/.clam/project-a-3f2a1c/clam.json</figcaption>
-            <pre><code id="config">{
+        </figure>
+        <figure class="code-window">
+          <figcaption>~/.clam/project-a-3f2a1c/clam.json</figcaption>
+          <pre><code id="config">{
   <span data-part="folder">"folder": "~/code/project-a",</span>
-  <span data-part="profiles">"profiles": ["claude", "github", "npm"],</span>
   "folders": {
-    "write": ["~/code/shared-lib"],
-    "read": ["~/docs/specs"],
+    "read": [],
+    "write": []
   },
-  <span data-part="tools">"tools": {
-    "node": "/opt/homebrew/bin/node",
-    "gh": "/opt/homebrew/bin/gh",
-  },</span>
   "network": {
-    "domains": ["api.openai.com"],  <span class="comment">// on top of the profiles</span>
-    "ports": [5432, 3100],          <span class="comment">// local ports</span>
+    "domains": [],
+    "ports": []
   },
+  <span data-part="profiles">"profiles": [
+    "claude",
+    "github",
+    "npm",
+    "homebrew"
+  ],</span>
+  <span data-part="tools">"tools": {
+    "gh": "/opt/homebrew/bin/gh",
+    "node": "/opt/homebrew/bin/node"
+  }</span>
 }</code></pre>
-          </figure>
+        </figure>
+      </div>
+      <p class="after-setup">Clam saves settings outside your project and adds the Homebrew profile for tools under <code>/opt/homebrew</code>. Exit the shell and run <code>clam edit</code> to change your settings.</p>
+    </section>
+
+    <section class="chapter frame" id="how-it-works" aria-labelledby="how-title">
+      <p class="label section-label">02 / How it works</p>
+      <div class="chapter-intro">
+        <h2 id="how-title">Inside <em>a clam.</em></h2>
+        <p>Clam runs your agent and everything it starts in Seatbelt, the macOS sandbox. Each project has a private home. You choose which extra folders, tools and hosts to share.</p>
+      </div>
+      <div class="blueprint" id="architecture">
+        <figure class="map" hidden>
+          <figcaption>
+            <h3>Try the sandbox</h3>
+            <p>This example allows GitHub and npm. Pick an action to see where the agent can go.</p>
+            <div class="picker">
+              <select id="attempts" aria-label="Action to simulate"></select>
+              <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>
+            </div>
+            <output id="log" for="attempts" aria-live="polite"></output>
+            <div class="controls">
+              <button aria-label="Previous action" id="previous"><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+              <span id="position"></span>
+              <button aria-label="Next action" id="next"><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+            </div>
+          </figcaption>
+          <svg id="map" viewBox="0 0 770 460" role="img" aria-label="The agent can edit its project, use its private home and run its tools. A proxy checks each host. Other projects, SSH keys and the Keychain stay outside.">
+            <g id="rings"></g>
+            <g id="ring-hits"></g>
+            <path id="trail" class="trail"/>
+            <g id="nodes"></g>
+            <circle id="ripple" class="ripple" r="7"/>
+            <circle id="pulse" class="pulse" r="6"/>
+          </svg>
+        </figure>
+        <noscript>Enable JavaScript to try the interactive sandbox.</noscript>
+      </div>
+      <div class="notes">
+        <div>
+          <h3>Project files</h3>
+          <p>Your agent can write to the project and its own home. Your SSH keys, Keychain and other projects stay outside. Git hooks and configuration stay read-only.</p>
+        </div>
+        <div>
+          <h3>Network access</h3>
+          <p>A local proxy checks each host against your list. Apps that ignore the proxy can’t reach the internet directly. You can open specific local ports separately.</p>
+        </div>
+        <div>
+          <h3>Process isolation</h3>
+          <p>Child processes inherit the same rules. If the sandbox fails to start, Clam won’t run the command. If the proxy stops, Clam stops the command too.</p>
         </div>
       </div>
     </section>
 
-    <section id="use-cases" class="use-cases" aria-labelledby="use-cases-title">
-      <h2 id="use-cases-title">When to reach for it</h2>
-      <dl>
-        <div>
-          <dt>Let the agent work without approving every command</dt>
-          <dd>Turn off the agent's prompts and let it run. The worst it can do is limited to the project folder and the hosts you allowed.</dd>
-          <dd><button type="button" class="command" data-copy><code>clam -- claude --dangerously-skip-permissions</code><span data-copy-label>Copy</span></button></dd>
-        </div>
-        <div>
-          <dt>One clam per feature worktree</dt>
-          <dd>Start a worktree for each feature and give it its own clam. The agent commits to that branch only. Your main checkout, other branches, other worktrees and git hooks stay out of its reach.</dd>
-          <dd><button type="button" class="command" data-copy><code>git worktree add ../feature-x -b feature-x &amp;&amp; cd ../feature-x &amp;&amp; clam</code><span data-copy-label>Copy</span></button></dd>
-        </div>
-        <div>
-          <dt>Install a package you don't trust yet</dt>
-          <dd>A malicious install script finds no <code>~/.ssh</code>, no cloud credentials and no way to send anything to its own server.</dd>
-          <dd><button type="button" class="command" data-copy><code>clam -- npm install</code><span data-copy-label>Copy</span></button></dd>
-        </div>
-        <div>
-          <dt>Keep client projects apart</dt>
-          <dd>Each folder gets its own clam with its own tools, hosts, secrets and private home. An agent in one can't see the others.</dd>
-          <dd><button type="button" class="command" data-copy><code>clam ls</code><span data-copy-label>Copy</span></button></dd>
-        </div>
-        <div>
-          <dt>Find out what a tool connects to</dt>
-          <dd>Run it once in an audit session, read the list of hosts it reached, and allow only those.</dd>
-          <dd><button type="button" class="command" data-copy><code>clam --audit-network -- codex login</code><span data-copy-label>Copy</span></button></dd>
-        </div>
-        <div>
-          <dt>Give an agent GitHub, but only one repo</dt>
-          <dd>Put a fine-grained token in the clam's secrets. The agent never sees your own login.</dd>
-          <dd><button type="button" class="command" data-copy><code>clam env</code><span data-copy-label>Copy</span></button></dd>
-        </div>
-      </dl>
-    </section>
-
-    <section id="architecture" class="architecture" aria-labelledby="architecture-title">
-      <h2 id="architecture-title">What's in a clam</h2>
-      <div class="diagram-scroll">
-        <svg class="diagram" viewBox="0 0 1200 480" role="img" aria-label="clam reads its settings and starts the agent inside a Seatbelt sandbox with the project, a private home and your tools. The agent's only way out is the proxy, which lets allowed hosts through and refuses the rest. The rest of your Mac is denied.">
-          <defs>
-            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-              <path d="M0 0L10 5L0 10z" fill="context-stroke"/>
-            </marker>
-            <linearGradient id="nacre-sandbox" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stop-color="#8FD3C7"/>
-              <stop offset="0.5" stop-color="#E6D3EA"/>
-              <stop offset="1" stop-color="#F3E3C8"/>
-            </linearGradient>
-            <marker id="block" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="12" markerHeight="12" orient="auto">
-              <path d="M5 0V10" stroke="context-stroke" stroke-width="2"/>
-            </marker>
-          </defs>
-          <rect class="sandbox" x="290" y="40" width="420" height="270" rx="22"/>
-          <rect class="sandbox inner" x="298" y="48" width="404" height="254" rx="16"/>
-          <text class="sandbox-label" x="312" y="74">Seatbelt sandbox</text>
-          <path class="link" d="M135 110V196" marker-end="url(#arrow)"/>
-          <text class="link-label" x="145" y="158">reads</text>
-          <path class="link" d="M230 235H286" marker-end="url(#arrow)"/>
-          <text class="link-label" x="234" y="225">starts</text>
-          <path class="link" d="M460 140L380 212" marker-end="url(#arrow)"/>
-          <path class="link" d="M500 140V212" marker-end="url(#arrow)"/>
-          <path class="link" d="M540 140L620 212" marker-end="url(#arrow)"/>
-          <path class="link flow" d="M580 110H750Q770 110 770 130V190Q770 210 786 210" marker-end="url(#arrow)"/>
-          <text class="link-label" x="720" y="100">all traffic</text>
-          <path class="link allowed flow" d="M950 200Q980 200 980 170Q980 140 1006 140" marker-end="url(#arrow)"/>
-          <path class="link denied flow" d="M950 220Q980 220 980 250Q980 280 1000 280" marker-end="url(#block)"/>
-          <path class="link denied flow" d="M500 310V394" marker-end="url(#block)"/>
-          <text class="link-label denied" x="512" y="358">denied</text>
-          <g class="box config">
-            <rect x="40" y="40" width="190" height="70" rx="10"/>
-            <text class="title" x="135.0" y="72.0">clam.json + profiles</text>
-            <text class="sub" x="135.0" y="91.0">out of the clam's reach</text>
-          </g>
-          <g class="box core">
-            <rect x="40" y="200" width="190" height="70" rx="10"/>
-            <text class="title" x="135.0" y="232.0">clam</text>
-            <text class="sub" x="135.0" y="251.0">the command you run</text>
-          </g>
-          <g class="box agent">
-            <rect x="420" y="80" width="160" height="60" rx="10"/>
-            <text class="title" x="500.0" y="107.0">agent</text>
-            <text class="sub" x="500.0" y="126.0">and all it starts</text>
-          </g>
-          <g class="box inside">
-            <rect x="305" y="215" width="125" height="60" rx="10"/>
-            <text class="title" x="367.5" y="242.0">project</text>
-            <text class="sub" x="367.5" y="261.0">read-write</text>
-          </g>
-          <g class="box inside">
-            <rect x="437" y="215" width="126" height="60" rx="10"/>
-            <text class="title" x="500.0" y="242.0">private home</text>
-            <text class="sub" x="500.0" y="261.0">HOME, TMPDIR</text>
-          </g>
-          <g class="box inside">
-            <rect x="570" y="215" width="125" height="60" rx="10"/>
-            <text class="title" x="632.5" y="242.0">your tools</text>
-            <text class="sub" x="632.5" y="261.0">read-only</text>
-          </g>
-          <g class="box core">
-            <rect x="790" y="175" width="160" height="70" rx="10"/>
-            <text class="title" x="870.0" y="207.0">proxy</text>
-            <text class="sub" x="870.0" y="226.0">checks every host</text>
-          </g>
-          <g class="box allowed">
-            <rect x="1010" y="110" width="150" height="60" rx="10"/>
-            <text class="title" x="1085.0" y="137.0">allowed hosts</text>
-            <text class="sub" x="1085.0" y="156.0">port 443</text>
-          </g>
-          <g class="box denied">
-            <rect x="1010" y="250" width="150" height="60" rx="10"/>
-            <text class="title" x="1085.0" y="277.0">any other host</text>
-            <text class="sub" x="1085.0" y="296.0">refused</text>
-          </g>
-          <g class="box denied">
-            <rect x="290" y="400" width="420" height="60" rx="10"/>
-            <text class="title" x="500.0" y="427.0">the rest of your Mac</text>
-            <text class="sub" x="500.0" y="446.0">~/.ssh, Keychain, other projects, /tmp</text>
-          </g>
-        </svg>
+    <section class="chapter split frame" id="use-cases" aria-labelledby="cases-title">
+      <div>
+        <p class="label section-label">03 / Use cases</p>
+        <h2 id="cases-title">In <em>practice.</em></h2>
+        <p>Run these from a project you’ve already <a href="#quick-start">set up</a>. Each command uses that folder’s rules.</p>
+        <figure class="plate">
+          <img src="hermit-crab.webp" width="780" height="520" loading="lazy" alt="A hermit crab typing on a tiny laptop">
+          <figcaption>Fig. 02</figcaption>
+        </figure>
+      </div>
+      <div class="examples">
+        <details name="case" open>
+          <summary>Give an agent one project</summary>
+          <p>Run Claude Code with the tools and network access you picked. For authentication, <a href="https://github.com/frago12/clam#agents">set up a token</a> in the project’s private environment first.</p>
+          <button class="command" data-copy><code>clam -- claude</code><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button>
+        </details>
+        <details name="case">
+          <summary>Install a new dependency</summary>
+          <p>Allow npm and its registry. Install scripts can change files in the project, but they can’t read your SSH keys or connect to an unlisted host.</p>
+          <button class="command" data-copy><code>clam -- npm install</code><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button>
+        </details>
+        <details name="case">
+          <summary>Keep worktrees separate</summary>
+          <p>Run setup at the root of each worktree. Of your local branches, the agent can move only the one checked out at setup. Switch branches outside the sandbox and run setup again.</p>
+          <button class="command" data-copy><code>clam setup</code><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button>
+        </details>
+        <details name="case">
+          <summary>Keep client projects apart</summary>
+          <p>Give each client a separate clam with its own credentials, caches and tool list. See which projects you’ve set up on this Mac.</p>
+          <button class="command" data-copy><code>clam ls</code><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button>
+        </details>
+        <details name="case">
+          <summary>See which hosts a tool needs</summary>
+          <p>An audit session allows connections to any host on port 443 and records them. Review the list with <code>clam audit ls</code> before you allow any hosts.</p>
+          <button class="command" data-copy><code>clam --audit-network -- codex login</code><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button>
+        </details>
+        <details name="case">
+          <summary>Limit GitHub access to one repo</summary>
+          <p>Create a fine-grained token for that repository and add it as <code>GH_TOKEN</code> in this clam. Any program inside can read it, so grant only the permissions you need.</p>
+          <button class="command" data-copy><code>clam env</code><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button>
+        </details>
       </div>
     </section>
 
-    <section id="limits" class="limits" aria-labelledby="limits-title">
-      <div class="limits-intro">
-        <h2 id="limits-title">What a clam doesn't stop</h2>
-        <p>A sandbox is only as good as what you let into it. Keep these in mind.</p>
+    <section class="chapter split frame" id="limits" aria-labelledby="limits-title">
+      <div>
+        <p class="label section-label">04 / Limits</p>
+        <h2 id="limits-title">Where the shell <em>ends.</em></h2>
+        <figure class="plate">
+          <img src="broken-shell.webp" width="780" height="520" loading="lazy" alt="A scallop shell with a piece missing from its edge">
+          <figcaption>Fig. 03</figcaption>
+        </figure>
       </div>
-      <ul>
-        <li>Secrets you pass in, and logins in the private home, can be read by any program in the clam and sent to an allowed host.</li>
-        <li>Allowed hosts like <code>github.com</code> accept any account, so treat each one as a place your code could go. Scope tokens narrowly.</li>
-        <li>Services on the local ports you open run outside the sandbox.</li>
-        <li>Files the agent changed and you later run outside the clam: npm scripts, Makefiles, <code>.envrc</code>, editor tasks.</li>
-        <li>Git hooks that run project code, like <code>lint-staged</code> or <code>npm test</code>, run what the agent wrote when you commit or push outside the clam.</li>
-        <li>Apple removing <code>sandbox-exec</code>, which is deprecated. clam would then refuse to start.</li>
-      </ul>
+      <div class="limits">
+        <h3>Secrets and allowed hosts</h3>
+        <p>Any program inside can read the secrets you pass in and logins saved in the private home. It can send them or your code to an allowed host, including accounts you don’t control. Audit mode opens port 443 to any host.</p>
+        <h3>Local services and scripts</h3>
+        <p>Services on ports you open run outside the sandbox. Review changes before running project code on your Mac, including package scripts, editor tasks and code your Git hooks call.</p>
+        <h3>macOS itself</h3>
+        <p>Clam relies on Seatbelt and can’t protect against a bug in it. Apple has deprecated <code>sandbox-exec</code>. If Apple removes it, Clam will refuse to start.</p>
+      </div>
     </section>
 
-    <section id="install" class="closing" aria-labelledby="install-title">
-      <h2 id="install-title">Put your agent in a clam.</h2>
-      <div class="install">
-        <code id="install-command-closing">curl -fsSL https://getclam.sh/install.sh | sh</code>
-        <button type="button" class="copy" data-copy="install-command-closing">Copy</button>
+    <section class="closing" id="install" aria-labelledby="install-title">
+      <div class="frame chapter">
+        <p class="label section-label">05 / Install</p>
+        <div class="chapter-intro">
+          <h2 id="install-title">Get <em>clam.</em></h2>
+          <div>
+            <button class="command install" data-copy>
+              <code>curl -fsSL https://getclam.sh/install.sh | sh</code>
+              <svg class="icon" aria-hidden="true"><use href="#copy"/></svg>
+            </button>
+            <p class="requires">
+              <svg class="icon" aria-hidden="true"><use href="#apple"/></svg>
+              macOS 26 or 27 <span>·</span> Apple silicon <span>·</span> Command Line Tools
+            </p>
+          </div>
+        </div>
+        <p class="after-setup">After setup and each macOS update, exit the sandbox and run <code>clam check</code> to test the rules. <a href="https://github.com/frago12/clam#quick-start">Read the guide <svg class="icon external" aria-hidden="true"><use href="#arrow"/></svg></a></p>
       </div>
+      <footer class="frame">
+        <a class="brand" href="#top"><img src="mark.svg" width="42" height="37" alt="">clam</a>
+        <a href="https://github.com/frago12/clam/releases/latest">Latest release</a>
+        <a href="https://github.com/frago12/clam">GitHub <svg class="icon external" aria-hidden="true"><use href="#arrow"/></svg></a>
+        <a href="#top">Back to top ↑</a>
+      </footer>
     </section>
   </main>
-
-  <footer>
-    <div class="giant" aria-hidden="true">clam</div>
-    <div class="bottom">
-      <span>Version 0.6.0. Updates are signed and checked before they switch.</span>
-      <a href="https://github.com/frago12/clam">Source on GitHub</a>
-    </div>
-  </footer>
-
-  <script src="page.js" defer></script>
-  <script src="shell-map.js" defer></script>
-  <script src="first-run.js" defer></script>
+  <div role="status" class="notice"></div>
 </body>
 </html>
