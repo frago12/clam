@@ -59,7 +59,7 @@ struct SeatbeltTests {
                 folder: project.path(), profiles: [], folders: .init(write: [], read: []), tools: [:],
                 network: .init(domains: [], ports: []), mainRepository: nil, worktree: nil, branch: nil,
             ),
-            profiles: [], toolPaths: [link, installed], hookFolders: [], home: home, bin: bin, userHome: URL(filePath: "/Users/nobody"), clamRoot: clamRoot,
+            profiles: [], toolPaths: [link, installed] + ToolFiles.developerReadPaths(), hookFolders: [], home: home, bin: bin, userHome: URL(filePath: "/Users/nobody"), clamRoot: clamRoot,
         )
         let shared = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Sources/clam/share/base.sb")
         let rules = try SeatbeltRules.forClam(policy, proxyPort: 9, base: shared, terminal: nil)
@@ -74,14 +74,8 @@ struct SeatbeltTests {
         #expect(try await run("/usr/bin/touch", base.appending(path: "outside").path()) != 0)
         #expect(try await run(bin.appending(path: "tool").path(), "linked tools run") == 0)
         #expect(try await run("/bin/ls", link.deletingLastPathComponent().path()) != 0)
-        if Self.commandLineToolsSelected {
-            #expect(try await run("/usr/bin/git", "--version") == 0)
-        }
+        #expect(try await run("/usr/bin/git", "--version") == 0)
     }
-
-    /// Where xcode-select picks Xcode.app, base rules don't open the toolchain that /usr/bin/git runs.
-    static let commandLineToolsSelected = URL(filePath: "/private/var/select/developer_dir")
-        .resolvingSymlinksInPath().path(percentEncoded: false).hasPrefix("/Library/Developer/CommandLineTools")
 
     /// A worktree's clam commits to its own branch, and leaves the main checkout, other branches and hooks alone.
     @Test func keepsAWorktreeToItsOwnBranch() async throws {

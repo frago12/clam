@@ -3,6 +3,24 @@ import Testing
 @testable import Tools
 
 struct ToolsTests {
+    @Test func opensTheSelectedDeveloperFolder() throws {
+        let base = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appending(path: "clam-dev-\(UUID())")
+        let developer = base.appending(path: "Xcode-beta.app/Contents/Developer")
+        let other = base.appending(path: "toolchain")
+        for folder in [developer, other] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        func selecting(_ target: URL) throws -> [String] {
+            let link = base.appending(path: "developer_dir-\(UUID())")
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+            return ToolFiles.developerReadPaths(selected: link).map { $0.path(percentEncoded: false) }
+        }
+        #expect(try selecting(developer) == [base.appending(path: "Xcode-beta.app").path(), "/Library/Preferences/com.apple.dt.Xcode.plist"])
+        #expect(try selecting(other) == [other.path()])
+        #expect(try selecting(URL(filePath: "/Library/Developer/CommandLineTools")).isEmpty)
+        #expect(ToolFiles.developerReadPaths(selected: base.appending(path: "missing")).isEmpty)
+    }
+
     @Test func findsBuiltInFoundAndMissingTools() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "clam-tools-\(UUID())")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
