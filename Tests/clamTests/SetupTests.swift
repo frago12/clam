@@ -14,7 +14,7 @@ struct SetupTests {
             network: .init(domains: ["api.openai.com"], ports: [5432]), mainRepository: nil, worktree: nil, branch: nil,
         )
         let plan = try SetupPlan.make(
-            folder: folder, toolNames: ["git", "no-such-tool"], profileNames: ["github"], keeping: current,
+            folder: folder, toolNames: ["git", "no-such-tool"], profileNames: ["github"], offered: ["github", "npm"], keeping: current,
             finder: ToolFinder(searchPath: []), userHome: URL(filePath: "/Users/nobody"),
         )
         #expect(plan.tools.map(\.location) == [.builtIn, .notFound])
@@ -25,10 +25,30 @@ struct SetupTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path()).isEmpty)
     }
 
+    @Test func keepsTheProfilesItDidNotOffer() throws {
+        let current = ClamConfig(
+            folder: "/tmp", profiles: ["npm", "dev-server", "github"], folders: .init(write: [], read: []), tools: [:],
+            network: .init(domains: [], ports: []), mainRepository: nil, worktree: nil, branch: nil,
+        )
+        let plan = try SetupPlan.make(
+            folder: URL(filePath: "/tmp"), toolNames: [], profileNames: ["github"], offered: ["github", "npm"],
+            keeping: current, finder: ToolFinder(searchPath: []), userHome: URL(filePath: "/Users/nobody"),
+        )
+        #expect(plan.config.profiles == ["github", "dev-server"])
+    }
+
+    @Test func picksOnlyTheChosenProfilesTheFirstTime() throws {
+        let plan = try SetupPlan.make(
+            folder: URL(filePath: "/tmp"), toolNames: [], profileNames: ["npm"], offered: ["github", "npm"],
+            keeping: nil, finder: ToolFinder(searchPath: []), userHome: URL(filePath: "/Users/nobody"),
+        )
+        #expect(plan.config.profiles == ["npm"])
+    }
+
     @Test(.enabled(if: FileManager.default.isExecutableFile(atPath: "/opt/homebrew/bin/rg")))
     func addsTheHomebrewProfileForHomebrewTools() throws {
         let plan = try SetupPlan.make(
-            folder: URL(filePath: "/tmp"), toolNames: ["rg"], profileNames: [], keeping: nil,
+            folder: URL(filePath: "/tmp"), toolNames: ["rg"], profileNames: [], offered: [], keeping: nil,
             finder: ToolFinder(searchPath: [URL(filePath: "/opt/homebrew/bin")]), userHome: URL(filePath: "/Users/nobody"),
         )
         #expect(plan.config.profiles == ["homebrew"])
