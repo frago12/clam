@@ -129,7 +129,7 @@ struct Commands {
         }
         terminal.say("PATH: \(policy.pathVariable)")
         terminal.say("\nrules (the proxy's port is picked when the clam starts; 0 stands in for it):\n")
-        return terminal.done(try SeatbeltRules.forClam(policy, proxyPort: 0, base: baseRules).text)
+        return terminal.done(try SeatbeltRules.forClam(policy, proxyPort: 0, base: baseRules, terminal: ClamSession.terminal).text)
     }
 
     func check() async throws -> Int32 {
