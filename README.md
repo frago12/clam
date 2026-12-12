@@ -150,6 +150,7 @@ A clam doesn't protect against:
 - Allowed hosts used as a way out. `github.com` or `registry.npmjs.org` accept any account, so treat every allowed host as a place your project could be sent. Give tokens the narrowest scope.
 - Local ports: a service in `ports` runs outside the sandbox and can do whatever it can do (e.g. a Postgres superuser can run shell commands).
 - Files the agent changed that you later run outside the clam: npm scripts, Makefiles, `.husky/`, `.claude/settings.json`, `.envrc`, `.vscode/tasks.json`.
+- A fake repo planted outside `.git`. The agent can write a folder that git treats as a repo (`HEAD`, `objects/`, `refs/`, `config`). Running git in it outside the clam runs whatever its `config` names, such as a hook folder or `core.fsmonitor`. To make git refuse such folders, run `git config --global safe.bareRepository explicit`.
 - Any HTTPS traffic during an audit session.
 - A macOS sandbox bug, or Apple removing `sandbox-exec` (already deprecated). `clam` would then refuse to start.
 
