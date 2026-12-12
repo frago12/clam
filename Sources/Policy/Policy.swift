@@ -63,10 +63,8 @@ public struct ClamPolicy: Equatable, Sendable {
         let writable = [project] + mainGitWritable + extraWritable
         let readable = (config.folders.read + profiles.flatMap(\.read)).map(expand)
             + [mainRepository?.appending(path: ".git")].compactMap(\.self) + toolPaths
-        let realHome = HomePath.normalized(userHome.resolvingSymlinksInPath())
-        let realRoot = HomePath.normalized(clamRoot.resolvingSymlinksInPath())
         for folder in unique(writable + readable) {
-            try refuseUnsafe(folder, home: realHome, root: realRoot)
+            try refuseUnsafe(folder, userHome: userHome, clamRoot: clamRoot)
         }
         let ports = Set(config.network.ports + profiles.flatMap(\.ports)).sorted()
         if let bad = ports.first(where: { !(1...65_535).contains($0) }) {
@@ -107,6 +105,15 @@ public struct ClamPolicy: Equatable, Sendable {
             paths += ["refs/heads/\(branch)", "refs/heads/\(branch).lock"]
         }
         return paths.map { mainGit.appending(path: $0) }
+    }
+
+    /// Throws `unsafeFolder` for a folder no clam may open. Setup calls it before it asks anything.
+    public static func refuseUnsafe(_ folder: URL, userHome: URL, clamRoot: URL) throws {
+        try refuseUnsafe(
+            folder,
+            home: HomePath.normalized(userHome.resolvingSymlinksInPath()),
+            root: HomePath.normalized(clamRoot.resolvingSymlinksInPath()),
+        )
     }
 
     /// A folder that is your home, above it or inside `~/.clam` would let the clam reach its own settings.
