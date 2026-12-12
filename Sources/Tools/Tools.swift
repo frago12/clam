@@ -56,6 +56,28 @@ public enum ToolFiles {
         }
     }
 
+    /// What `/usr/bin/git`, `/usr/bin/python3` and the other launchers need to read for the developer folder
+    /// xcode-select picks. base.sb opens the Command Line Tools; Xcode needs its whole bundle, which the launchers
+    /// load frameworks and `Info.plist` from, and the preferences file that records the accepted license.
+    public static func developerReadPaths(selected: URL = selectedDeveloperLink) -> [URL] {
+        let folder = selected.resolvingSymlinksInPath()
+        guard folder != selected, !folder.path(percentEncoded: false).hasPrefix("/Library/Developer/CommandLineTools") else {
+            return []
+        }
+        let components = folder.pathComponents
+        guard let app = components.lastIndex(where: { $0.hasSuffix(".app") }) else {
+            return [URL(filePath: NSString.path(withComponents: components))]
+        }
+        let bundle = URL(filePath: NSString.path(withComponents: Array(components[...app])))
+        return [bundle, URL(filePath: "/Library/Preferences/com.apple.dt.Xcode.plist")]
+    }
+
+    /// The link xcode-select writes: `/private/var/select/developer_dir` since macOS 27, `xcode_select_link` before.
+    public static var selectedDeveloperLink: URL {
+        let current = URL(filePath: "/private/var/select/developer_dir")
+        return FileManager.default.fileExists(atPath: current.path(percentEncoded: false)) ? current : URL(filePath: "/private/var/db/xcode_select_link")
+    }
+
     /// A link to `Cellar/node/26.1/bin/node` is installed in `Cellar/node/26.1`.
     /// A program that is not a link stays in its own folder, so `/usr/local/bin/x` doesn't open `/usr/local`.
     static func installFolder(of program: URL, linkedFrom link: URL) -> URL {

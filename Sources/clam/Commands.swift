@@ -129,7 +129,7 @@ struct Commands {
         }
         terminal.say("PATH: \(policy.pathVariable)")
         terminal.say("\nrules (the proxy's port is picked when the clam starts; 0 stands in for it):\n")
-        return terminal.done(try SeatbeltRules.forClam(policy, proxyPort: 0, base: baseRules).text)
+        return terminal.done(try SeatbeltRules.forClam(policy, proxyPort: 0, base: baseRules, terminal: ClamSession.terminal).text)
     }
 
     func check() async throws -> Int32 {
@@ -199,7 +199,7 @@ struct Commands {
         return try ClamPolicy.resolve(
             config: config,
             profiles: catalog.named(config.profiles),
-            toolPaths: tools.values.sorted { $0.path() < $1.path() }.flatMap(ToolFiles.readPaths),
+            toolPaths: tools.values.sorted { $0.path() < $1.path() }.flatMap(ToolFiles.readPaths) + ToolFiles.developerReadPaths(),
             hookFolders: try ([config.folder] + config.folders.write).compactMap { try GitHooks.folder(of: HomePath.expand($0, home: userHome)) },
             home: clam.home,
             bin: clam.bin,

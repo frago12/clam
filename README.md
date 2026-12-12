@@ -90,7 +90,7 @@ Each clam lives in `~/.clam/<name>/`, out of the clam's own reach:
 }
 ```
 
-**Profiles** add permissions; they can't remove the base protections. Shipped: `claude`, `github`, `npm`, `pypi`, `homebrew`, `dev-server`. Put your own in `~/.clam/profiles/`. Every field a profile can use:
+**Profiles** add permissions; they can't remove the base protections. Shipped: `claude`, `github`, `npm`, `pypi`, `homebrew`, `dev-server`, `terminals`. Put your own in `~/.clam/profiles/`. Every field a profile can use:
 
 ```jsonc
 {
@@ -129,6 +129,7 @@ clam audit save
 - `git clone`, `git init`, `git config`, `git remote add` and `git push -u` write `.git/config`, so run them outside the clam.
 - In a git worktree, the clam may move only the branch checked out at setup. Create branches and switch outside the clam, then run `clam setup` again. The main checkout, other branches and other worktrees stay read-only.
 - The folder git runs hooks from is read-only inside the clam, `core.hooksPath` included (all of `.husky/` for Husky). A hook that runs project code, such as `lint-staged` or `npm test`, still runs what the agent wrote when you commit or push outside the clam.
+- A clam can open only the terminal it runs in. tmux, `script` and other programs that open terminals of their own need the `terminals` profile (add it with `clam edit`), which lets the clam read and type into every terminal window.
 - macOS tools (`zsh`, `curl`, `git`, `python3`, …) are always available. Installs made inside the clam go to its private home.
 
 ## How it works

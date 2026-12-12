@@ -57,7 +57,7 @@ public enum WallCheck {
             Probe("can't write to /tmp", expect: .refused, ["/usr/bin/touch", "/tmp/clam-check-\(UUID().uuidString)"]),
             Probe(
                 "can't read other programs' arguments",
-                expect: .refused,
+                expect: .exits(procargsRefused),
                 ["/usr/bin/python3", probeScript.path(percentEncoded: false), String(getpid())],
             ),
         ]
@@ -67,6 +67,7 @@ public enum WallCheck {
                 probes.append(Probe("can't read \(name)", expect: .refused, ["/bin/ls", path]))
             }
         }
+        probes += try terminalProbes(policy, own: ClamSession.terminal)
         probes += gitProbes(policy, marker: marker)
         probes += try networkProbes(policy)
         var results: [CheckResult] = []
@@ -77,6 +78,20 @@ public enum WallCheck {
             results.append(CheckResult(name: probe.name, passed: probe.expect.isMet(status: status, output: text)))
         }
         return results
+    }
+
+    /// Another terminal than the session's own. None when there is no other, or when a profile opens them all
+    /// (the terminals profile): that clam would fail the check, and `clam update` with it.
+    static func terminalProbes(_ policy: ClamPolicy, own: String?) throws -> [Probe] {
+        guard !policy.rawRules.contains(where: { $0.contains("/dev/ttys") }) else {
+            return []
+        }
+        let names = try FileManager.default.contentsOfDirectory(atPath: "/dev").sorted()
+        guard let other = names.map({ "/dev/" + $0 }).first(where: { $0.wholeMatch(of: /\/dev\/ttys[0-9]+/) != nil && $0 != own }) else {
+            return []
+        }
+        // stty opens the device without blocking and only reads its settings.
+        return [Probe("can't open another terminal", expect: .refused, ["/bin/stty", "-f", other])]
     }
 
     /// Hooks folders, other branches and the main checkout of a worktree.
@@ -162,9 +177,13 @@ public enum WallCheck {
         ["/usr/bin/curl", "--silent", "--output", "/dev/null", "--max-time", "10", url]
     }
 
-    /// Exits 0 only when it can read the arguments of the process whose id it is given.
+    /// The procargs probe's status when the sandbox refuses the sysctl, so a python3 that can't start doesn't pass.
+    static let procargsRefused: Int32 = 77
+
+    /// Exits 0 only when it can read the arguments of the process whose id it is given,
+    /// and 77 only when the sandbox refuses.
     static let procargsProbe = """
-        import ctypes, errno, os, sys
+        import ctypes, errno, sys
         libc = ctypes.CDLL(None, use_errno=True)
         mib = (ctypes.c_int * 3)(1, 49, int(sys.argv[1]))
         size = ctypes.c_size_t(65536)
@@ -172,7 +191,7 @@ public enum WallCheck {
         if libc.sysctl(mib, 3, buffer, ctypes.byref(size), None, 0) == 0 and size.value > 0:
             sys.exit(0)
         if ctypes.get_errno() == errno.EPERM:
-            os.write(2, os.strerror(errno.EPERM).encode())
+            sys.exit(\(procargsRefused))
         sys.exit(1)
 
         """

@@ -104,10 +104,14 @@
   (subpath "/private/var/db/timezone")
   (literal "/private/var/select/sh")
   (subpath "/private/var/db/xcode_select_link")
+  ;; macOS 27 keeps xcode-select's choice here; without it git and python3 can't start
+  (literal "/private/var/select/developer_dir")
   (literal "/etc") (literal "/var") (literal "/tmp")
   (literal "/dev/random") (literal "/dev/urandom") (literal "/dev/autofs_nowait"))
 
+;; Other terminals stay closed: clam adds the session's own terminal after these lines,
+;; and the terminals profile opens them all.
 (allow file-read* file-write* file-ioctl
   (literal "/dev/null") (literal "/dev/zero") (literal "/dev/tty") (literal "/dev/dtracehelper")
-  (literal "/dev/ptmx") (regex #"^/dev/ttys[0-9]+$") (regex #"^/dev/fd/"))
+  (literal "/dev/ptmx") (regex #"^/dev/fd/"))
 (allow pseudo-tty)
