@@ -30,14 +30,29 @@ struct UpdateTests {
         try (signer ?? key).signature(for: data).write(to: server.appending(path: "\(name).sig"))
     }
 
-    func release(_ version: String, signedBy signer: Curve25519.Signing.PrivateKey? = nil) throws {
+    /// Publishes a release whose `clam` prints `clam <reports>`, served as `clam-<version>.tar.gz`.
+    func release(_ version: String, reports: String? = nil, executable: Bool = true, signedBy signer: Curve25519.Signing.PrivateKey? = nil) throws {
         let staging = root.appending(path: "build-\(version)")
         try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
-        try "clam \(version)".write(to: staging.appending(path: "clam"), atomically: true, encoding: .utf8)
+        let program = staging.appending(path: "clam")
+        try "#!/bin/sh\necho 'clam \(reports ?? version)'\n".write(to: program, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: executable ? 0o755 : 0o644], ofItemAtPath: program.path())
         let archive = root.appending(path: "clam-\(version).tar.gz")
         #expect(try Updater.tar(["-czf", archive.path(), "-C", staging.path(), "."]).isEmpty)
         try publish("clam-\(version).tar.gz", Data(contentsOf: archive), signedBy: signer)
         try publish("latest", Data(version.utf8), signedBy: signer)
+    }
+
+    func reportedVersion(_ program: URL) throws -> String {
+        let process = Process()
+        process.executableURL = program
+        process.arguments = ["version"]
+        let output = Pipe()
+        process.standardOutput = output
+        try process.run()
+        let data = try output.fileHandleForReading.readToEnd() ?? Data()
+        process.waitUntilExit()
+        return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     func install(_ version: String) throws {
@@ -61,8 +76,24 @@ struct UpdateTests {
         #expect(try updater.installed().description == "0.4.0")
         try updater.activate(staged)
         #expect(try updater.installed().description == "0.5.0")
-        #expect(try String(contentsOf: versions.appending(path: "0.5.0/clam"), encoding: .utf8) == "clam 0.5.0")
+        #expect(try reportedVersion(versions.appending(path: "0.5.0/clam")) == "clam 0.5.0")
         #expect(try FileManager.default.contentsOfDirectory(atPath: versions.path()) == ["0.5.0"])
+    }
+
+    @Test func refusesAnOldReleaseServedUnderANewName() async throws {
+        try install("0.4.0")
+        try publishReleaseKey(1, key)
+        try release("0.6.0", reports: "0.5.0")
+        await #expect(throws: UpdateError.self) { try await updater().stage() }
+        #expect(!FileManager.default.fileExists(atPath: versions.appending(path: "0.6.0").path()))
+    }
+
+    @Test func refusesAReleaseThatDoesntRun() async throws {
+        try install("0.4.0")
+        try publishReleaseKey(1, key)
+        try release("0.5.0", executable: false)
+        await #expect(throws: (any Error).self) { try await updater().stage() }
+        #expect(!FileManager.default.fileExists(atPath: versions.appending(path: "0.5.0").path()))
     }
 
     @Test func refusesABadSignatureAndOlderVersions() async throws {

@@ -29,6 +29,7 @@ public enum UpdateError: Error, CustomStringConvertible {
     case notNewer(Version, installed: Version)
     case unsafeEntry(String)
     case tarFailed(String)
+    case wrongVersion(Version, reported: String)
 
     public var description: String {
         switch self {
@@ -41,6 +42,8 @@ public enum UpdateError: Error, CustomStringConvertible {
         case .notNewer(let offered, let installed): "the server offers \(offered), which isn't newer than \(installed)"
         case .unsafeEntry(let entry): "the release holds \(entry), which is a link or leaves its folder"
         case .tarFailed(let output): "tar failed: \(output)"
+        case .wrongVersion(let version, let reported):
+            "the release named \(version) reports \"\(reported)\" from `clam version`, so it isn't that version"
         }
     }
 }
@@ -96,6 +99,7 @@ public struct Updater: Sendable {
         let unpacked = Result { try Self.unpack(archive, into: folder) }
         try FileManager.default.removeItem(at: archive)
         try unpacked.get()
+        try Self.refuseWrongVersion(in: folder, expected: version)
         return StagedRelease(version: version, folder: folder)
     }
 
@@ -169,6 +173,29 @@ public struct Updater: Sendable {
                 throw UpdateError.tarFailed(output)
             }
             try refuseLinks(in: folder)
+        } catch {
+            try FileManager.default.removeItem(at: folder)
+            throw error
+        }
+    }
+
+    /// The signatures don't name the version, so an old signed archive could be served under a new name.
+    /// The unpacked program must report the version `latest` named. Otherwise the folder is removed.
+    static func refuseWrongVersion(in folder: URL, expected version: Version) throws {
+        do {
+            let program = Process()
+            program.executableURL = folder.appending(path: "clam")
+            program.arguments = ["version"]
+            let output = Pipe()
+            program.standardOutput = output
+            program.standardError = output
+            try program.run()
+            let data = try output.fileHandleForReading.readToEnd() ?? Data()
+            program.waitUntilExit()
+            let reported = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard program.terminationStatus == 0, reported == "clam \(version)" else {
+                throw UpdateError.wrongVersion(version, reported: reported)
+            }
         } catch {
             try FileManager.default.removeItem(at: folder)
             throw error
