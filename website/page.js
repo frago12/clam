@@ -1,21 +1,8 @@
 (() => {
   "use strict";
 
-  drawTides();
   setUpMenu();
   setUpCopyButtons();
-
-  function drawTides() {
-    const tides = document.querySelector(".tides");
-    for (let index = 0; index < 25; index++) {
-      const line = document.createElementNS(tides.namespaceURI, "path");
-      line.setAttribute("d", `M-20 ${198 + index * 4}
-        C260 ${362 + index * 3} 415 ${160 + index * 4} 702 ${228 + index * 3}
-        S1170 ${222 + index * 5} 1460 ${12 + index * 6}`);
-      line.style.animationDelay = `${index * 28}ms`;
-      tides.append(line);
-    }
-  }
 
   function setUpMenu() {
     const button = document.querySelector(".menu");
