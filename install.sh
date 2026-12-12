@@ -17,7 +17,10 @@ if [ -e "$root/current" ]; then
     exit 0
 fi
 
-version="$(curl -fsSL "$server/latest")"
+version="$(curl -fsSL "$server/latest")" || {
+    echo "download failed: $server/latest" >&2
+    exit 1
+}
 case "$version" in
     "" | *[!0-9.]*)
         echo "Unexpected version from $server/latest: $version" >&2
@@ -27,7 +30,13 @@ esac
 
 folder="$root/versions/$version"
 mkdir -p "$folder" "$bin"
-curl -fsSL "$server/clam-$version.tar.gz" | tar -xzf - -C "$folder"
+# Without pipefail only tar's status counts, but tar fails on a missing or cut-off archive.
+# Running the binary also catches a truncated one. The folder goes, so a rerun starts clean.
+if ! curl -fsSL "$server/clam-$version.tar.gz" | tar -xzf - -C "$folder" || ! "$folder/clam" version >/dev/null 2>&1; then
+    rm -rf "$folder"
+    echo "download failed: $server/clam-$version.tar.gz" >&2
+    exit 1
+fi
 ln -sfn "versions/$version" "$root/current"
 ln -sf "$root/current/clam" "$bin/clam"
 
