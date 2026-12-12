@@ -47,11 +47,13 @@ public struct Profile: Codable, Sendable {
 public enum ProfileError: Error, CustomStringConvertible {
     case unknown(String)
     case badName(String)
+    case taken(String)
 
     public var description: String {
         switch self {
         case .unknown(let name): "no profile named \"\(name)\". `clam profiles` lists them"
         case .badName(let name): "\"\(name)\" can't be a profile name: use lowercase letters, digits and hyphens"
+        case .taken(let name): "a profile named \"\(name)\" already exists. Pick another name"
         }
     }
 }
@@ -86,6 +88,10 @@ public struct ProfileCatalog: Sendable {
     public func save(_ profile: Profile, as name: String) throws {
         guard name.wholeMatch(of: /[a-z0-9][a-z0-9-]*/) != nil else {
             throw ProfileError.badName(name)
+        }
+        // Other clams may use a profile of that name, so saving must not change it.
+        if [user, shipped].contains(where: { FileManager.default.fileExists(atPath: $0.appending(path: "\(name).json").path(percentEncoded: false)) }) {
+            throw ProfileError.taken(name)
         }
         try FileManager.default.createDirectory(at: user, withIntermediateDirectories: true)
         try JSONC.write(profile, to: user.appending(path: "\(name).json"))
