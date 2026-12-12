@@ -199,7 +199,7 @@ struct Commands {
         return try ClamPolicy.resolve(
             config: config,
             profiles: catalog.named(config.profiles),
-            toolPaths: tools.values.sorted { $0.path() < $1.path() }.flatMap(ToolFiles.readPaths),
+            toolPaths: tools.values.sorted { $0.path() < $1.path() }.flatMap(ToolFiles.readPaths) + ToolFiles.developerReadPaths(),
             hookFolders: try ([config.folder] + config.folders.write).compactMap { try GitHooks.folder(of: HomePath.expand($0, home: userHome)) },
             home: clam.home,
             bin: clam.bin,

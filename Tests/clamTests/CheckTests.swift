@@ -5,19 +5,20 @@ import Profiles
 import Seatbelt
 import Session
 import Testing
+import Tools
 @testable import Check
 
 struct CheckTests {
     let base = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appending(path: "clam-check-\(UUID())")
     let share = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Sources/clam/share")
 
-    func policy(profiles: [Profile]) throws -> ClamPolicy {
+    func policy(profiles: [Profile], toolPaths: [URL] = []) throws -> ClamPolicy {
         try ClamPolicy.resolve(
             config: ClamConfig(
                 folder: base.appending(path: "project").path(), profiles: [], folders: .init(write: [], read: []), tools: [:],
                 network: .init(domains: [], ports: []), mainRepository: nil, worktree: nil, branch: nil,
             ),
-            profiles: profiles, toolPaths: [], hookFolders: [], home: base.appending(path: "clam/p/home"),
+            profiles: profiles, toolPaths: toolPaths, hookFolders: [], home: base.appending(path: "clam/p/home"),
             bin: base.appending(path: "clam/p/bin"), userHome: URL(filePath: "/Users/nobody"), clamRoot: base.appending(path: "clam"),
         )
     }
@@ -33,13 +34,12 @@ struct CheckTests {
     }
 
     /// python3 starts in a clam, and the sandbox refuses it the arguments of a program outside.
-    @Test(.enabled(if: SeatbeltTests.commandLineToolsSelected))
-    func refusesOtherProgramsArguments() async throws {
+    @Test func refusesOtherProgramsArguments() async throws {
         let project = base.appending(path: "project")
         try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
         let script = project.appending(path: "probe.py")
         try WallCheck.procargsProbe.write(to: script, atomically: true, encoding: .utf8)
-        let rules = try SeatbeltRules.forClam(policy(profiles: []), proxyPort: 9, base: share.appending(path: "base.sb"), terminal: nil)
+        let rules = try SeatbeltRules.forClam(policy(profiles: [], toolPaths: ToolFiles.developerReadPaths()), proxyPort: 9, base: share.appending(path: "base.sb"), terminal: nil)
         let status = try await Sandbox.run(
             ["/usr/bin/python3", script.path(), String(getpid())], rules: rules, environment: ["PATH": "/usr/bin:/bin"], output: .discarded,
         )
