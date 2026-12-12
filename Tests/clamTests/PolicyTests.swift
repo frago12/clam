@@ -54,6 +54,13 @@ struct PolicyTests {
     func refusesFoldersThatReachTheSettings(folder: String) {
         #expect(throws: PolicyError.self) { try resolve(write: [folder]) }
         #expect(throws: PolicyError.self) { try resolve(read: [folder]) }
+        #expect(throws: PolicyError.self) {
+            try ClamPolicy.refuseUnsafe(HomePath.expand(folder, home: home), userHome: home, clamRoot: root)
+        }
+    }
+
+    @Test func letsSetupOpenAProjectUnderHome() throws {
+        try ClamPolicy.refuseUnsafe(home.appending(path: "code/a"), userHome: home, clamRoot: root)
     }
 
     @Test func refusesALinkToTheHomeFolder() throws {
