@@ -12,7 +12,7 @@ extension Commands {
         terminal.say(existing == nil ? "No clam here yet. Setting one up for \(place)\n" : "Setting up the clam for \(place) again\n")
 
         let toolNames = terminal.askWords("Tools to allow (names, separated by spaces): ")
-        let profileNames = try askForNetwork()
+        let (offered, profileNames) = try askForNetwork()
 
         let searchPath = (ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin")
             .split(separator: ":").map { URL(filePath: String($0)) }
@@ -20,6 +20,7 @@ extension Commands {
             folder: existing?.folder ?? folder,
             toolNames: toolNames,
             profileNames: profileNames,
+            offered: offered,
             keeping: current,
             finder: ToolFinder(searchPath: searchPath),
             userHome: userHome,
@@ -41,8 +42,8 @@ extension Commands {
         }
     }
 
-    /// The profiles that open hosts, numbered.
-    func askForNetwork() throws -> [String] {
+    /// The profiles that open hosts, numbered. Returns every profile offered and the ones picked.
+    func askForNetwork() throws -> (offered: [String], picked: [String]) {
         let choices = try catalog.all().filter { !$0.value.domains.isEmpty }.sorted { $0.key < $1.key }
         terminal.say("\nNetwork access:")
         for (number, (name, profile)) in choices.enumerated() {
@@ -51,9 +52,10 @@ extension Commands {
             terminal.say("  \(number + 1)  \(name.padding(toLength: 8, withPad: " ", startingAt: 0)) \(shown)\(more)")
         }
         terminal.say("  n  none     no network")
-        return terminal.askWords("Pick any (for example: 1 2 3): ").compactMap { Int($0) }
+        let picked = terminal.askWords("Pick any (for example: 1 2 3): ").compactMap { Int($0) }
             .filter { (1...choices.count).contains($0) }
             .map { choices[$0 - 1].key }
+        return (choices.map(\.key), picked)
     }
 
     func report(_ plan: SetupPlan) {

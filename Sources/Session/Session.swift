@@ -52,7 +52,7 @@ public struct ClamSession: Sendable {
                 .proxy(try await Sandbox.run(proxyCommand, rules: proxyRules, environment: [:], output: .pipe(portOutput)))
             }
             let port = try await ProxyLaunch.readPort(from: portOutput.fileHandleForReading)
-            let rules = try SeatbeltRules.forClam(policy, proxyPort: port, base: baseRules)
+            let rules = try SeatbeltRules.forClam(policy, proxyPort: port, base: baseRules, terminal: Self.terminal)
             let environment = environment(network: network, proxyPort: port).merging(secrets) { _, secret in secret }
             group.addTask {
                 .command(try await Sandbox.run(command, rules: rules, environment: environment, output: output))
@@ -73,6 +73,17 @@ public struct ClamSession: Sendable {
     }
 
     var temporaryFolder: URL { policy.home.appending(path: "tmp") }
+
+    /// The terminal this session runs in: the first of stdin, stdout and stderr that is one,
+    /// so `cat prompt | clam -- agent` still gets the terminal on stdout.
+    public static var terminal: String? {
+        for descriptor in [STDIN_FILENO, STDOUT_FILENO, STDERR_FILENO] {
+            if let name = unsafe ttyname(descriptor) {
+                return unsafe String(cString: name)
+            }
+        }
+        return nil
+    }
 
     /// Built from nothing: the clam's home and PATH, the proxy, a few terminal settings and the secrets in `env`.
     func environment(network: ProxyMode, proxyPort: Int) -> [String: String] {

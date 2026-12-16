@@ -16,8 +16,14 @@ public enum SeatbeltError: Error, CustomStringConvertible {
 public struct SeatbeltRules: Sendable {
     public let text: String
 
-    public static func forClam(_ policy: ClamPolicy, proxyPort: Int, base: URL) throws -> SeatbeltRules {
-        var rules = [try String(contentsOf: base, encoding: .utf8), ";; folders"]
+    /// `terminal` is the session's own terminal device, such as `/dev/ttys007`; no other terminal opens.
+    public static func forClam(_ policy: ClamPolicy, proxyPort: Int, base: URL, terminal: String?) throws -> SeatbeltRules {
+        var rules = [try String(contentsOf: base, encoding: .utf8)]
+        if let terminal {
+            rules.append(";; this session's terminal")
+            rules.append("(allow file-read* file-write* file-ioctl (literal \(try string(terminal))))")
+        }
+        rules.append(";; folders")
         for folder in policy.writable {
             rules.append("(allow file-read* file-write* (subpath \(try string(folder))))")
         }
