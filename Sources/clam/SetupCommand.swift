@@ -1,5 +1,6 @@
 import Config
 import Foundation
+import Policy
 import Setup
 import Store
 import Tools
@@ -7,6 +8,7 @@ import Tools
 extension Commands {
     /// Asks the setup questions and writes nothing until you press `c`. Returns nil when you quit.
     func setup(existing: Clam?) throws -> Clam? {
+        try refuseUnsafe(existing?.folder ?? folder, existing: existing)
         let place = HomePath.abbreviate(folder, home: userHome)
         let current = try existing.map { try ClamConfig.read(from: $0.configFile) }
         terminal.say(existing == nil ? "No clam here yet. Setting one up for \(place)\n" : "Setting up the clam for \(place) again\n")

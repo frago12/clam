@@ -69,3 +69,61 @@ struct GitTests {
         #expect(process.terminationStatus == 0)
     }
 }
+
+/// `GitIdentity` reads `git config --global`, so each test points `GIT_CONFIG_GLOBAL` at a file of its own.
+/// The variable is process-wide, which is why the suite runs one test at a time.
+@Suite(.serialized)
+struct GitIdentityTests {
+    let base = FileManager.default.temporaryDirectory.appending(path: "clam-identity-\(UUID())")
+    var home: URL { base.appending(path: "home") }
+    var clamConfig: URL { home.appending(path: ".gitconfig") }
+
+    init() throws {
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+    }
+
+    @Test func keepsTheOtherSettings() throws {
+        try "[credential]\n\thelper = !gh auth git-credential\n".write(to: clamConfig, atomically: true, encoding: .utf8)
+        try withGlobal("[user]\n\tname = Ana\n\temail = ana@example.com\n") { try GitIdentity.copy(into: home) }
+        #expect(try get("user.name") == "Ana")
+        #expect(try get("user.email") == "ana@example.com")
+        #expect(try get("credential.helper") == "!gh auth git-credential")
+    }
+
+    @Test func keepsANameWithCommentCharacters() throws {
+        try withGlobal("[user]\n\tname = \"A # B; C\"\n") { try GitIdentity.copy(into: home) }
+        #expect(try get("user.name") == "A # B; C")
+    }
+
+    @Test func writesNothingWithoutAGlobalIdentity() throws {
+        try withGlobal("") { try GitIdentity.copy(into: home) }
+        #expect(!FileManager.default.fileExists(atPath: clamConfig.path(percentEncoded: false)))
+    }
+
+    func withGlobal(_ contents: String, _ body: () throws -> Void) throws {
+        let global = base.appending(path: "global")
+        try contents.write(to: global, atomically: true, encoding: .utf8)
+        let saved = ProcessInfo.processInfo.environment["GIT_CONFIG_GLOBAL"]
+        unsafe setenv("GIT_CONFIG_GLOBAL", global.path(percentEncoded: false), 1)
+        defer {
+            if let saved {
+                unsafe setenv("GIT_CONFIG_GLOBAL", saved, 1)
+            } else {
+                unsafe unsetenv("GIT_CONFIG_GLOBAL")
+            }
+        }
+        try body()
+    }
+
+    func get(_ key: String) throws -> String {
+        let git = Process()
+        git.executableURL = URL(filePath: "/usr/bin/git")
+        git.arguments = ["config", "--file", clamConfig.path(percentEncoded: false), "--get", key]
+        let output = Pipe()
+        git.standardOutput = output
+        try git.run()
+        let data = try #require(try output.fileHandleForReading.readToEnd())
+        git.waitUntilExit()
+        return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .newlines)
+    }
+}

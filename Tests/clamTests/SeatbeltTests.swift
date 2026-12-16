@@ -1,6 +1,7 @@
 import Config
 import Foundation
 import Policy
+import Session
 import Testing
 import Tools
 @testable import Seatbelt
@@ -105,6 +106,51 @@ struct SeatbeltTests {
         #expect(try await run("/bin/mv", project.appending(path: ".husky").path(), project.appending(path: "h").path()) != 0)
         #expect(try await run("/usr/bin/touch", project.appending(path: "ok").path()) == 0)
     }
+
+    /// `git pack-refs` removes the empty `refs/heads/feature` folder, and the rules don't let the clam make it again.
+    @Test(.enabled(if: FileManager.default.isExecutableFile(atPath: toolsGit)))
+    func commitsToASlashedBranchAfterPackRefs() async throws {
+        let base = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appending(path: "clam-packed-\(UUID())")
+        let main = base.appending(path: "main")
+        let project = base.appending(path: "wt")
+        let clamRoot = base.appending(path: "clam")
+        let home = clamRoot.appending(path: "p/home")
+        let bin = clamRoot.appending(path: "p/bin")
+        for folder in [main, home, bin] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try git(in: main, "init", "-q", "-b", "main")
+        try git(in: main, "commit", "-q", "--allow-empty", "-m", "first")
+        try git(in: main, "worktree", "add", "-q", "-b", "feature/x", project.path())
+        try git(in: main, "pack-refs", "--all")
+        let branchFolder = main.appending(path: ".git/refs/heads/feature")
+        #expect(!FileManager.default.fileExists(atPath: branchFolder.path()))
+        let policy = try ClamPolicy.resolve(
+            config: ClamConfig(
+                folder: project.path(), profiles: [], folders: .init(write: [], read: []), tools: [:],
+                network: .init(domains: [], ports: []), mainRepository: main.path(), worktree: "wt", branch: "feature/x",
+            ),
+            profiles: [], toolPaths: [], hookFolders: [],
+            home: home, bin: bin, userHome: URL(filePath: "/Users/nobody"), clamRoot: clamRoot,
+        )
+        let shared = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Sources/clam/share/base.sb")
+        let unused = clamRoot.appending(path: "p/unused")
+        try ClamSession(policy: policy, secrets: unused, proxyLog: unused, audit: unused, executable: unused, baseRules: shared)
+            .prepareFolders()
+        #expect(FileManager.default.fileExists(atPath: branchFolder.path()))
+        let rules = try SeatbeltRules.forClam(policy, proxyPort: 9, base: shared)
+        let environment = Self.gitIdentity.merging(
+            ["PATH": "/usr/bin:/bin", "HOME": home.path(), "TMPDIR": home.path(), "xcrun_db": home.appending(path: "xcrun_db").path()],
+        ) { _, new in new }
+        let status = try await Sandbox.run(
+            [Self.toolsGit, "-C", project.path(), "commit", "-q", "--allow-empty", "-m", "in the clam"],
+            rules: rules, environment: environment, output: .discarded,
+        )
+        #expect(status == 0)
+    }
+
+    /// The sandbox opens the Command Line Tools only; /usr/bin/git runs Xcode's git where xcode-select picks Xcode.
+    static let toolsGit = "/Library/Developer/CommandLineTools/usr/bin/git"
 
     static let gitIdentity = [
         "GIT_AUTHOR_NAME": "a", "GIT_AUTHOR_EMAIL": "a@b", "GIT_COMMITTER_NAME": "a", "GIT_COMMITTER_EMAIL": "a@b",
