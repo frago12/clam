@@ -49,11 +49,50 @@ public enum ToolError: Error, CustomStringConvertible {
 }
 
 public enum ToolFiles {
-    /// The tool, its install folder and the libraries it loads from outside the system folders.
+    /// The tool, the links on the way to it, its install folder and the libraries it loads from outside the system folders.
     public static func readPaths(for tool: URL) throws -> [URL] {
         try ([tool] + libraries(of: tool.resolvingSymlinksInPath())).flatMap { file in
-            [file, installFolder(of: file.resolvingSymlinksInPath(), linkedFrom: file)]
+            try links(toward: file) + [installFolder(of: file.resolvingSymlinksInPath(), linkedFrom: file)]
         }
+    }
+
+    /// `file` and every link followed to reach it, such as `current` in `current/bin/codex`: the sandbox has to read each one.
+    /// A link is named by its folder with links followed, as Seatbelt matches it. Links in `/` are `/etc`, `/tmp` and `/var`,
+    /// which base.sb opens; listing them here would open all of `/private/var`.
+    static func links(toward file: URL) throws -> [URL] {
+        var links = [file]
+        guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else {
+            return links
+        }
+        var folder = "/"
+        var rest = file.pathComponents.filter { $0 != "/" }
+        // How many names come before the file's own name, which `links` already holds. nil once it is passed.
+        var beforeOwnName: Int? = rest.count - 1
+        while !rest.isEmpty {
+            let name = rest.removeFirst()
+            let isOwnName = beforeOwnName == 0
+            beforeOwnName = beforeOwnName.flatMap { $0 > 0 ? $0 - 1 : nil }
+            if name == "." || name == ".." {
+                folder = name == "." ? folder : (folder as NSString).deletingLastPathComponent
+                continue
+            }
+            let path = (folder as NSString).appendingPathComponent(name)
+            guard try URL(filePath: path).resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == true else {
+                folder = path
+                continue
+            }
+            if folder != "/", !isOwnName, !links.contains(where: { $0.path(percentEncoded: false) == path }) {
+                links.append(URL(filePath: path))
+            }
+            let target = try FileManager.default.destinationOfSymbolicLink(atPath: path)
+            let targetNames = (target as NSString).pathComponents.filter { $0 != "/" }
+            if target.hasPrefix("/") {
+                folder = "/"
+            }
+            rest = targetNames + rest
+            beforeOwnName = beforeOwnName.map { $0 + targetNames.count }
+        }
+        return links
     }
 
     /// A link to `Cellar/node/26.1/bin/node` is installed in `Cellar/node/26.1`.

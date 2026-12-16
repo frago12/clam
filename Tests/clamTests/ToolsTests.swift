@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import Seatbelt
 @testable import Tools
 
 struct ToolsTests {
@@ -16,6 +17,26 @@ struct ToolsTests {
         #expect(try finder.find("../mytool") == .notFound)
         let paths = try ToolFiles.readPaths(for: program).map { $0.path() }
         #expect(paths == [program.path(), program.deletingLastPathComponent().path()])
+    }
+
+    /// Codex's standalone install: `~/.local/bin/codex` → `current/bin/codex`, and `current` → `releases/<version>`.
+    @Test func opensEveryLinkOnTheWayToATool() throws {
+        let base = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appending(path: "clam-links-\(UUID())")
+        let release = base.appending(path: "releases/1.0")
+        let program = release.appending(path: "bin/mytool")
+        let current = base.appending(path: "current")
+        let link = base.appending(path: "local-bin/mytool")
+        for folder in [program.deletingLastPathComponent(), link.deletingLastPathComponent()] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try "#!/bin/sh\n".write(to: program, atomically: true, encoding: .utf8)
+        try FileManager.default.createSymbolicLink(atPath: current.path(), withDestinationPath: "releases/1.0")
+        try FileManager.default.createSymbolicLink(atPath: link.path(), withDestinationPath: "../current/bin/mytool")
+        let realCurrent = SeatbeltRules.realPath(base) + "/current"
+        #expect(try ToolFiles.links(toward: link).map { $0.path() } == [link.path(), realCurrent])
+        #expect(try ToolFiles.links(toward: program).map { $0.path() } == [program.path()])
+        let missing = base.appending(path: "missing")
+        #expect(try ToolFiles.links(toward: missing) == [missing])
     }
 
     @Test func readsTheLibrariesOutsideTheSystem() {
